@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SHOGUN — Social Demo</title>
+  <meta property="og:title" content="SHOGUN — The AI that works while you sleep">
+  <meta property="og:description" content="Screen memory + always-on agents. BYOK. 7-day free trial.">
+  <meta property="og:image" content="https://syogun.com/og-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; border-radius: 0 !important; }
+
+    body {
+      background: #080808;
+      color: #e5e5e5;
+      font-family: 'DM Sans', system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    /* Card: 1200x630 for OG image capture */
+    .og-card {
+      width: 1200px;
+      height: 630px;
+      background: #080808;
+      border: 1px solid #2a2a2a;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+    }
+
+    /* Left: branding */
+    .og-left {
+      width: 440px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 60px;
+      border-right: 1px solid #2a2a2a;
+    }
+
+    .og-logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 56px;
+      letter-spacing: 12px;
+      color: #C8A96E;
+      line-height: 1;
+    }
+
+    .og-tagline {
+      font-size: 18px;
+      color: #888;
+      margin-top: 12px;
+      line-height: 1.5;
+    }
+
+    .og-tagline strong {
+      color: #e5e5e5;
+    }
+
+    .og-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 24px;
+    }
+
+    .og-pill {
+      font-size: 11px;
+      padding: 5px 12px;
+      border: 1px solid #2a2a2a;
+      color: #888;
+      letter-spacing: 1px;
+    }
+
+    .og-pill.accent {
+      border-color: #C8A96E;
+      color: #C8A96E;
+    }
+
+    /* Right: animated content */
+    .og-right {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Animated panels */
+    .og-panel {
+      flex: 1;
+      position: relative;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+    }
+
+    .og-panel.active { opacity: 1; }
+
+    .og-panel-label {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 10px;
+      letter-spacing: 3px;
+      color: #C8A96E;
+      padding: 16px 24px 0;
+    }
+
+    /* Feed items */
+    .og-feed-item {
+      padding: 10px 24px;
+      border-bottom: 1px solid #1a1a1a;
+      opacity: 0;
+      transform: translateX(20px);
+      animation: ogSlide 0.5s ease forwards;
+    }
+
+    @keyframes ogSlide {
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .og-feed-app {
+      font-size: 10px;
+      font-weight: 600;
+      color: #C8A96E;
+    }
+
+    .og-feed-text {
+      font-size: 11px;
+      color: #e5e5e5;
+      margin-top: 3px;
+      opacity: 0.7;
+      line-height: 1.4;
+    }
+
+    .og-feed-time {
+      font-size: 9px;
+      color: #555;
+      margin-top: 2px;
+    }
+
+    /* Agent events */
+    .og-agent-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 24px;
+      border-bottom: 1px solid #1a1a1a;
+      opacity: 0;
+      animation: ogSlide 0.5s ease forwards;
+    }
+
+    .og-agent-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      color: #555;
+      width: 48px;
+      flex-shrink: 0;
+    }
+
+    .og-agent-icon { font-size: 12px; }
+
+    .og-agent-text {
+      font-size: 11px;
+      color: #e5e5e5;
+      opacity: 0.7;
+    }
+
+    /* Digest summary */
+    .og-digest {
+      margin: 8px 24px;
+      padding: 12px 16px;
+      border: 1px solid #C8A96E;
+      opacity: 0;
+      animation: ogSlide 0.5s ease forwards;
+    }
+
+    .og-digest-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: #C8A96E;
+      margin-bottom: 8px;
+    }
+
+    .og-digest-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      padding: 3px 0;
+    }
+
+    .og-digest-row span:first-child { color: #888; }
+    .og-digest-row span:last-child { color: #e5e5e5; font-weight: 600; }
+
+    /* Bottom bar */
+    .og-bottom {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px;
+      background: #111;
+      border-top: 1px solid #2a2a2a;
+      font-size: 11px;
+      color: #555;
+    }
+
+    .og-url { color: #C8A96E; font-weight: 500; }
+
+    /* Cycle indicator */
+    .og-cycle {
+      position: absolute;
+      top: 16px;
+      right: 24px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .og-cycle-dot {
+      width: 6px;
+      height: 6px;
+      background: #2a2a2a;
+    }
+
+    .og-cycle-dot.active { background: #C8A96E; }
+  </style>
+</head>
+<body>
+
+<div class="og-card">
+  <!-- Left: Brand -->
+  <div class="og-left">
+    <div class="og-logo">SHOGUN</div>
+    <p class="og-tagline">
+      <strong>Your work doesn't stop<br>when you sleep.</strong><br>
+      Screen memory + always-on agents.
+    </p>
+    <div class="og-pills">
+      <span class="og-pill accent">BYOK</span>
+      <span class="og-pill">macOS</span>
+      <span class="og-pill">$49/mo</span>
+      <span class="og-pill">7-day trial</span>
+    </div>
+  </div>
+
+  <!-- Right: Animated panels -->
+  <div class="og-right">
+    <div class="og-cycle" id="cycleDots">
+      <div class="og-cycle-dot active"></div>
+      <div class="og-cycle-dot"></div>
+      <div class="og-cycle-dot"></div>
+    </div>
+
+    <!-- Panel 1: Capture feed -->
+    <div class="og-panel active" id="panel1">
+      <div class="og-panel-label">WORK MEMORY</div>
+      <div id="ogFeed"></div>
+    </div>
+
+    <!-- Panel 2: Search -->
+    <div class="og-panel" id="panel2">
+      <div class="og-panel-label">INSTANT RECALL</div>
+      <div style="padding:12px 24px;">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #2a2a2a;background:#111;margin-bottom:12px;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <span id="ogSearchText" style="font-size:12px;color:#e5e5e5;"></span><span style="display:inline-block;width:1px;height:14px;background:#C8A96E;animation:blink 0.8s step-end infinite;vertical-align:middle;"></span>
+        </div>
+        <div id="ogSearchResults"></div>
+      </div>
+    </div>
+
+    <!-- Panel 3: Agent -->
+    <div class="og-panel" id="panel3">
+      <div class="og-panel-label">WHILE YOU SLEPT</div>
+      <div id="ogAgentFeed"></div>
+      <div id="ogDigest"></div>
+    </div>
+
+    <div class="og-bottom">
+      <span>AI-native personal OS</span>
+      <span class="og-url">syogun.com</span>
+    </div>
+  </div>
+</div>
+
+<style>
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+</style>
+
+<script>
+const FEED = [
+  { app: "Slack", text: "Sarah: Q2 pricing stays at $49/mo annual.", time: "2m ago" },
+  { app: "Docs", text: "Launch timeline: Apr 15 soft → Apr 22 PH → May 1 ads", time: "5m ago" },
+  { app: "Stripe", text: "MRR: $24,800 | Churn: 3.2% | Trials: 147", time: "8m ago" },
+  { app: "VS Code", text: "router.post('/agents', auth, async (c) => { ...", time: "12m ago" },
+  { app: "Mail", text: "Re: Partnership — We'd love to integrate SHOGUN", time: "15m ago" },
+];
+
+const SEARCH = "What about pricing?";
+const RESULTS = [
+  { app: "Slack", text: "Sarah: Q2 pricing stays at $49/mo annual.", time: "2h ago" },
+  { app: "Docs", text: "Final pricing: $49 annual, $62 monthly.", time: "Yesterday" },
+];
+
+const AGENTS = [
+  { time: "11:30 PM", icon: "📧", text: "Sorted 23 emails" },
+  { time: "12:15 AM", icon: "✍️", text: "Drafted 3 follow-ups" },
+  { time: "2:00 AM", icon: "📊", text: "Compiled daily metrics" },
+  { time: "5:30 AM", icon: "🚨", text: "Flagged urgent Slack" },
+];
+
+let panel = 1;
+let timers = [];
+
+function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+function setPanel(n) {
+  clearTimers();
+  panel = n;
+  document.querySelectorAll('.og-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.og-cycle-dot').forEach(d => d.classList.remove('active'));
+  document.getElementById(`panel${n}`).classList.add('active');
+  document.querySelectorAll('.og-cycle-dot')[n-1].classList.add('active');
+
+  if (n === 1) runFeed();
+  if (n === 2) runSearch();
+  if (n === 3) runAgent();
+}
+
+function runFeed() {
+  const el = document.getElementById('ogFeed');
+  el.innerHTML = '';
+  FEED.forEach((f, i) => {
+    timers.push(setTimeout(() => {
+      const d = document.createElement('div');
+      d.className = 'og-feed-item';
+      d.innerHTML = `<div class="og-feed-app">${f.app}</div><div class="og-feed-text">${f.text}</div><div class="og-feed-time">${f.time}</div>`;
+      el.appendChild(d);
+    }, i * 800));
+  });
+  timers.push(setTimeout(() => setPanel(2), FEED.length * 800 + 2000));
+}
+
+function runSearch() {
+  const textEl = document.getElementById('ogSearchText');
+  const resEl = document.getElementById('ogSearchResults');
+  textEl.textContent = '';
+  resEl.innerHTML = '';
+
+  let i = 0;
+  function type() {
+    if (i < SEARCH.length) { textEl.textContent += SEARCH[i++]; timers.push(setTimeout(type, 50)); }
+    else {
+      timers.push(setTimeout(() => {
+        RESULTS.forEach((r, j) => {
+          timers.push(setTimeout(() => {
+            const d = document.createElement('div');
+            d.className = 'og-feed-item';
+            d.innerHTML = `<div class="og-feed-app">${r.app}</div><div class="og-feed-text">${r.text}</div><div class="og-feed-time">${r.time}</div>`;
+            resEl.appendChild(d);
+          }, j * 400));
+        });
+      }, 300));
+    }
+  }
+  timers.push(setTimeout(type, 400));
+  timers.push(setTimeout(() => setPanel(3), SEARCH.length * 50 + RESULTS.length * 400 + 3000));
+}
+
+function runAgent() {
+  const el = document.getElementById('ogAgentFeed');
+  const dig = document.getElementById('ogDigest');
+  el.innerHTML = '';
+  dig.innerHTML = '';
+
+  AGENTS.forEach((a, i) => {
+    timers.push(setTimeout(() => {
+      const d = document.createElement('div');
+      d.className = 'og-agent-item';
+      d.innerHTML = `<span class="og-agent-time">${a.time}</span><span class="og-agent-icon">${a.icon}</span><span class="og-agent-text">${a.text}</span>`;
+      el.appendChild(d);
+    }, i * 700));
+  });
+
+  timers.push(setTimeout(() => {
+    dig.innerHTML = `
+      <div class="og-digest">
+        <div class="og-digest-title">MORNING DIGEST</div>
+        <div class="og-digest-row"><span>Emails processed</span><span>23</span></div>
+        <div class="og-digest-row"><span>Follow-ups drafted</span><span>3</span></div>
+        <div class="og-digest-row"><span>Action items</span><span>8</span></div>
+      </div>
+    `;
+  }, AGENTS.length * 700 + 400));
+
+  // Loop back
+  timers.push(setTimeout(() => setPanel(1), AGENTS.length * 700 + 4000));
+}
+
+// Start
+setPanel(1);
+</script>
+
+</body>
+</html>

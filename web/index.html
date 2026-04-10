@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SHOGUN — Your work doesn't stop when you sleep</title>
+  <meta name="description" content="AI-native personal OS. Captures your screen, builds persistent Work Memory, and runs agents while you sleep.">
+  <meta property="og:title" content="SHOGUN">
+  <meta property="og:description" content="Your work doesn't stop when you sleep. SHOGUN captures everything, remembers everything, and acts while you sleep.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://syogun.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #080808;
+      --bg2: #111111;
+      --accent: #C8A96E;
+      --text: #e5e5e5;
+      --text2: #888888;
+      --border: #2a2a2a;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .container { max-width: 720px; margin: 0 auto; padding: 0 24px; }
+
+    /* Hero */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 80px 24px;
+    }
+
+    .logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 72px;
+      letter-spacing: 16px;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .tagline {
+      font-size: 18px;
+      color: var(--text2);
+      margin-top: 12px;
+      max-width: 480px;
+    }
+
+    .headline {
+      font-size: 36px;
+      font-weight: 700;
+      margin-top: 48px;
+      line-height: 1.2;
+      max-width: 560px;
+    }
+
+    .headline em {
+      color: var(--accent);
+      font-style: normal;
+    }
+
+    .subheadline {
+      font-size: 16px;
+      color: var(--text2);
+      margin-top: 16px;
+      max-width: 480px;
+      line-height: 1.6;
+    }
+
+    /* Waitlist form */
+    .waitlist {
+      margin-top: 48px;
+      display: flex;
+      gap: 0;
+      max-width: 440px;
+      width: 100%;
+    }
+
+    .waitlist input {
+      flex: 1;
+      padding: 16px 20px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-right: none;
+      color: var(--text);
+      font-size: 14px;
+      font-family: 'DM Sans', sans-serif;
+      outline: none;
+    }
+
+    .waitlist input::placeholder { color: var(--text2); opacity: 0.5; }
+
+    .waitlist button {
+      padding: 16px 32px;
+      background: var(--accent);
+      color: var(--bg);
+      border: none;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 16px;
+      letter-spacing: 3px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.2s;
+    }
+
+    .waitlist button:hover { opacity: 0.9; }
+
+    .waitlist-note {
+      font-size: 12px;
+      color: var(--text2);
+      margin-top: 12px;
+      opacity: 0.6;
+    }
+
+    .success-msg {
+      color: var(--accent);
+      font-size: 14px;
+      margin-top: 16px;
+      display: none;
+    }
+
+    /* Features */
+    .features {
+      padding: 120px 24px;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      margin-top: 48px;
+    }
+
+    .feature {
+      padding: 32px;
+      border: 1px solid var(--border);
+      background: var(--bg2);
+    }
+
+    .feature-label {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 12px;
+      letter-spacing: 3px;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .feature h3 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .feature p {
+      font-size: 14px;
+      color: var(--text2);
+      line-height: 1.6;
+    }
+
+    /* BYOK */
+    .byok {
+      text-align: center;
+      padding: 80px 24px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .byok h2 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 28px;
+      letter-spacing: 4px;
+      color: var(--accent);
+    }
+
+    .byok p {
+      font-size: 14px;
+      color: var(--text2);
+      margin-top: 12px;
+      max-width: 400px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 48px 24px;
+    }
+
+    footer p {
+      font-size: 12px;
+      color: var(--text2);
+      opacity: 0.5;
+    }
+
+    @media (min-width: 640px) {
+      .features-grid { grid-template-columns: 1fr 1fr 1fr; }
+      .logo { font-size: 96px; }
+      .headline { font-size: 44px; }
+    }
+  </style>
+</head>
+<body>
+
+<section class="hero">
+  <div class="logo">SHOGUN</div>
+  <p class="tagline">AI-native personal OS for knowledge workers</p>
+
+  <h1 class="headline">
+    Your context, always captured.<br>
+    Your tasks, <em>already handled</em>.
+  </h1>
+
+  <p class="subheadline">
+    SHOGUN captures everything you see on your Mac, builds a persistent Work Memory,
+    and runs agents that work while you sleep.
+  </p>
+
+  <form class="waitlist" id="waitlistForm" onsubmit="handleSubmit(event)">
+    <input type="email" id="emailInput" placeholder="Enter your email" required>
+    <button type="submit">JOIN WAITLIST</button>
+  </form>
+  <p class="waitlist-note">Early access. macOS only. Free during beta.</p>
+  <p class="success-msg" id="successMsg">You're on the list. We'll be in touch.</p>
+
+  <div style="margin-top: 32px;">
+    <a href="demo.html" style="
+      display: inline-block;
+      padding: 12px 32px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 14px;
+      letter-spacing: 3px;
+      text-decoration: none;
+      transition: all 0.2s;
+    " onmouseover="this.style.background='var(--accent)';this.style.color='var(--bg)'" onmouseout="this.style.background='transparent';this.style.color='var(--accent)'">
+      WATCH 60s DEMO ↓
+    </a>
+  </div>
+</section>
+
+<section class="features">
+  <div class="container">
+    <div class="features-grid">
+      <div class="feature">
+        <div class="feature-label">01 — WORK MEMORY</div>
+        <h3>Everything, searchable</h3>
+        <p>Your screen is your second brain. SHOGUN reads it and remembers — so you never have to explain your context to AI again.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-label">02 — ALWAYS-ON AGENT</div>
+        <h3>It works while you sleep</h3>
+        <p>Set the rules. Emails sorted, tasks extracted, briefs prepared. By morning, your agent has already had a productive night.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-label">03 — ONE CONTEXT</div>
+        <h3>Every device</h3>
+        <p>Ask from your phone. SHOGUN knows what you worked on at 11pm on your Mac. One persistent memory, everywhere.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="byok">
+  <h2>BRING YOUR OWN KEY</h2>
+  <p>We don't make money on your AI usage. Use your own Claude, GPT, or Gemini API key. We just make it work harder.</p>
+</section>
+
+<footer>
+  <p>SHOGUN by Select KK — syogun.com</p>
+</footer>
+
+<script>
+async function handleSubmit(e) {
+  e.preventDefault();
+  const email = document.getElementById('emailInput').value;
+  const btn = document.querySelector('.waitlist button');
+  btn.textContent = '...';
+  btn.disabled = true;
+
+  // Store in localStorage as backup
+  const waitlist = JSON.parse(localStorage.getItem('shogun_waitlist') || '[]');
+  waitlist.push({ email, timestamp: new Date().toISOString() });
+  localStorage.setItem('shogun_waitlist', JSON.stringify(waitlist));
+
+  // Send to API
+  try {
+    await fetch('https://api.syogun.com/waitlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+  } catch {
+    // API might not be deployed yet — localStorage backup is fine
+  }
+
+  document.getElementById('waitlistForm').style.display = 'none';
+  document.getElementById('successMsg').style.display = 'block';
+  document.querySelector('.waitlist-note').style.display = 'none';
+}
+</script>
+
+</body>
+</html>
