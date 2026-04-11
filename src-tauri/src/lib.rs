@@ -100,22 +100,30 @@ pub fn run() {
                 auth: auth_manager,
             });
 
-            // System tray
-            let show_i = MenuItem::with_id(app, "show", "Search", true, Some("CmdOrCtrl+K"))?;
+            // System tray — Kamon icon with context menu
+            let command_i = MenuItem::with_id(app, "command", "SHOGUN Command Palette", true, Some("CmdOrCtrl+Space"))?;
+            let search_i = MenuItem::with_id(app, "search", "Search Memory", true, Some("CmdOrCtrl+K"))?;
             let settings_i =
                 MenuItem::with_id(app, "settings", "Settings", true, Some("CmdOrCtrl+,"))?;
             let pause_i =
-                MenuItem::with_id(app, "pause", "Pause Capture", true, None::<&str>)?;
+                MenuItem::with_id(app, "pause", "Pause Memory", true, None::<&str>)?;
             let quit_i =
                 MenuItem::with_id(app, "quit", "Quit SHOGUN", true, Some("CmdOrCtrl+Q"))?;
 
-            let menu = Menu::with_items(app, &[&show_i, &settings_i, &pause_i, &quit_i])?;
+            let menu = Menu::with_items(app, &[&command_i, &search_i, &settings_i, &pause_i, &quit_i])?;
 
             let _tray = TrayIconBuilder::new()
                 .menu(&menu)
                 .tooltip("SHOGUN — Work Memory")
                 .on_menu_event(move |app, event| match event.id.as_ref() {
-                    "show" => {
+                    "command" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                            let _ = window.eval("window.__SHOGUN_COMMAND_PALETTE__()");
+                        }
+                    }
+                    "search" => {
                         if let Some(window) = app.get_webview_window("main") {
                             let _ = window.show();
                             let _ = window.set_focus();
@@ -133,15 +141,16 @@ pub fn run() {
                         let state = app.state::<AppState>();
                         if state.capture_engine.is_running() {
                             state.capture_engine.stop();
-                            log::info!("Capture paused");
+                            log::info!("Memory paused");
                         } else {
                             state.capture_engine.start();
-                            log::info!("Capture resumed");
+                            log::info!("Memory resumed");
                         }
                     }
                     "quit" => {
                         let state = app.state::<AppState>();
                         state.capture_engine.stop();
+                        state.sync_engine.stop();
                         app.exit(0);
                     }
                     _ => {}
@@ -186,6 +195,8 @@ pub fn run() {
             commands::get_knowledge_nodes,
             commands::start_focus_session,
             commands::complete_focus_session,
+            commands::start_meeting_recording,
+            commands::stop_meeting_recording,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

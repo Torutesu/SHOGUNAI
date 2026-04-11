@@ -391,3 +391,20 @@ pub fn complete_focus_session(state: State<AppState>, id: i64) -> Result<(), Str
     state.db.complete_focus_session(id)
         .map_err(|e| format!("Focus error: {}", e))
 }
+
+// Meeting recording commands (delegates to AudioEngine when available)
+
+#[tauri::command]
+pub fn start_meeting_recording() -> Result<(), String> {
+    // AudioEngine integration point — for now, validate mic access
+    log::info!("Meeting recording requested");
+    Err("Meeting recording requires microphone access. Full audio capture coming in next update.".into())
+}
+
+#[tauri::command]
+pub fn stop_meeting_recording() -> Result<serde_json::Value, String> {
+    Ok(serde_json::json!({
+        "transcript": "(Transcription will be available once audio capture is fully integrated)",
+        "summary": "(Summary will be generated from the transcript)"
+    }))
+}
