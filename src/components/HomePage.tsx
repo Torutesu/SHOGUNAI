@@ -17,27 +17,323 @@ interface HomePageProps {
   onMessagesChange: (messages: Message[]) => void;
   threadTitle: string;
   onTitleChange?: (title: string) => void;
+  onOpenSettings?: () => void;
 }
 
-export default function HomePage({ messages, onMessagesChange, threadTitle, onTitleChange }: HomePageProps) {
+// ── Icon components ──
+
+const PlusIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="12" y1="5" x2="12" y2="19" />
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </svg>
+);
+
+const SettingsIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+  </svg>
+);
+
+const AgentIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+  </svg>
+);
+
+const MicIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+    <line x1="12" y1="19" x2="12" y2="23" />
+    <line x1="8" y1="23" x2="16" y2="23" />
+  </svg>
+);
+
+const ArrowUpIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="12" y1="19" x2="12" y2="5" />
+    <polyline points="5 12 12 5 19 12" />
+  </svg>
+);
+
+const CopyIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </svg>
+);
+
+const ThumbUpIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+  </svg>
+);
+
+const ThumbDownIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17" />
+  </svg>
+);
+
+// ── Toolbar icon button ──
+
+function ToolbarIconButton({
+  children,
+  onClick,
+  title,
+  bordered = false,
+  style,
+}: {
+  children: React.ReactNode;
+  onClick?: () => void;
+  title?: string;
+  bordered?: boolean;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      style={{
+        background: "transparent",
+        border: bordered ? "1px solid var(--border)" : "none",
+        borderRadius: "var(--radius-md)",
+        width: 28,
+        height: 28,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        color: "var(--text-secondary)",
+        cursor: "pointer",
+        padding: 0,
+        flexShrink: 0,
+        transition: "color var(--transition-fast)",
+        ...style,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+// ── App icon squares for connect row ──
+
+function AppIconSquare({ color }: { color: string }) {
+  return (
+    <div
+      style={{
+        width: 18,
+        height: 18,
+        borderRadius: 4,
+        background: color,
+        flexShrink: 0,
+      }}
+    />
+  );
+}
+
+// ── Input card ──
+
+function InputCard({
+  inputValue,
+  setInputValue,
+  inputFocused,
+  setInputFocused,
+  onKeyDown,
+  onSend,
+  loading,
+  onStop,
+  liteMode,
+  setLiteMode,
+  inputRef,
+  t,
+}: {
+  inputValue: string;
+  setInputValue: (v: string) => void;
+  inputFocused: boolean;
+  setInputFocused: (v: boolean) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  onSend: () => void;
+  loading: boolean;
+  onStop: () => void;
+  liteMode: boolean;
+  setLiteMode: (v: boolean) => void;
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  t: (key: any) => string;
+}) {
+  const isEmpty = !inputValue.trim();
+
+  return (
+    <div
+      style={{
+        width: "100%",
+        maxWidth: 620,
+        background: "var(--bg-surface)",
+        border: `1px solid ${inputFocused ? "var(--gold-dim)" : "var(--border)"}`,
+        borderRadius: "var(--radius-lg)",
+        overflow: "hidden",
+        transition: "border-color var(--transition-fast)",
+      }}
+    >
+      {/* Textarea */}
+      <textarea
+        ref={inputRef}
+        value={inputValue}
+        onChange={(e) => setInputValue(e.target.value)}
+        onFocus={() => setInputFocused(true)}
+        onBlur={() => setInputFocused(false)}
+        onKeyDown={onKeyDown}
+        placeholder={t("chat.placeholder")}
+        rows={1}
+        style={{
+          width: "100%",
+          background: "transparent",
+          border: "none",
+          padding: "14px 18px",
+          color: "var(--text-primary)",
+          fontSize: "var(--size-base)",
+          fontFamily: "var(--font-sans)",
+          resize: "none",
+          outline: "none",
+          lineHeight: 1.5,
+        }}
+      />
+
+      {/* Toolbar row */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          borderTop: "1px solid var(--border-subtle)",
+          padding: "6px 10px",
+          gap: 6,
+        }}
+      >
+        {/* Left side */}
+        <ToolbarIconButton bordered title="Attach">
+          <PlusIcon />
+        </ToolbarIconButton>
+
+        <ToolbarIconButton title="Settings">
+          <SettingsIcon />
+        </ToolbarIconButton>
+
+        {/* Lite pill toggle */}
+        <button
+          onClick={() => setLiteMode(!liteMode)}
+          style={{
+            background: liteMode ? "var(--gold)" : "transparent",
+            color: liteMode ? "#0A0A0A" : "var(--text-secondary)",
+            border: liteMode ? "1px solid var(--gold)" : "1px solid var(--border)",
+            borderRadius: "var(--radius-full)",
+            padding: "4px 12px",
+            fontSize: "var(--size-xs)",
+            fontWeight: 500,
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+            lineHeight: 1,
+            transition: "all var(--transition-fast)",
+          }}
+        >
+          <span style={{ fontSize: 9 }}>&#9670;</span>
+          Lite
+        </button>
+
+        <ToolbarIconButton title="Agent">
+          <AgentIcon />
+        </ToolbarIconButton>
+
+        {/* Spacer */}
+        <div style={{ flex: 1 }} />
+
+        {/* Stop button when loading */}
+        {loading && (
+          <button
+            onClick={onStop}
+            style={{
+              background: "transparent",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-md)",
+              padding: "4px 10px",
+              color: "var(--text-secondary)",
+              fontSize: "var(--size-xs)",
+              cursor: "pointer",
+            }}
+          >
+            {t("chat.stop")}
+          </button>
+        )}
+
+        {/* Mic icon */}
+        <ToolbarIconButton title="Voice input" style={{ color: "var(--text-secondary)" }}>
+          <MicIcon />
+        </ToolbarIconButton>
+
+        {/* Send button */}
+        <button
+          onClick={onSend}
+          disabled={loading}
+          title="Send"
+          style={{
+            background: "var(--gold)",
+            border: "none",
+            borderRadius: "var(--radius-full)",
+            width: 28,
+            height: 28,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: isEmpty || loading ? "default" : "pointer",
+            color: "#0A0A0A",
+            opacity: isEmpty || loading ? 0.3 : 1,
+            padding: 0,
+            flexShrink: 0,
+            transition: "opacity var(--transition-fast)",
+          }}
+        >
+          <ArrowUpIcon />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Main component ──
+
+export default function HomePage({
+  messages,
+  onMessagesChange,
+  threadTitle,
+  onTitleChange,
+  onOpenSettings,
+}: HomePageProps) {
   const { t } = useI18n();
   const [inputValue, setInputValue] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
-  const [agentMode, setAgentMode] = useState(true);
-  const [memoryMode, setMemoryMode] = useState(false);
+  const [liteMode, setLiteMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
   const [chatSettings, setChatSettings] = useState<ChatSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [connectDismissed, setConnectDismissed] = useState(() => {
+    try {
+      return localStorage.getItem("shogun_connect_dismissed") === "true";
+    } catch {
+      return false;
+    }
+  });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const suggestions = [
-    t("home.suggest_draft"),
-    t("home.suggest_summary"),
-    t("home.suggest_briefing"),
-    t("home.suggest_memory"),
+    "Refine SHOGUN's pricing and architecture",
+    "Summarize my key meetings this week",
+    "Suggest a wind-down ritual for today",
   ];
 
   // Load API key settings
@@ -85,7 +381,6 @@ export default function HomePage({ messages, onMessagesChange, threadTitle, onTi
   }, []);
 
   const generateTitle = (text: string): string => {
-    // Take first ~50 chars of the user message as title
     const trimmed = text.trim().replace(/\n/g, " ");
     if (trimmed.length <= 50) return trimmed;
     return trimmed.slice(0, 47) + "...";
@@ -102,7 +397,6 @@ export default function HomePage({ messages, onMessagesChange, threadTitle, onTi
     setLoading(true);
     setStreamingContent("");
 
-    // Generate title from first user message
     if (messages.length === 0 && onTitleChange) {
       onTitleChange(generateTitle(text));
     }
@@ -292,8 +586,228 @@ ${context}`;
     sendMessage(text);
   };
 
+  const handleDismissConnect = () => {
+    setConnectDismissed(true);
+    try {
+      localStorage.setItem("shogun_connect_dismissed", "true");
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleCopyMessage = (content: string) => {
+    navigator.clipboard.writeText(content).catch(() => {});
+  };
+
   const hasMessages = messages.length > 0 || loading;
 
+  // ── Empty state (Littlebird home) ──
+  if (!hasMessages) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          height: "100%",
+          overflow: "hidden",
+        }}
+      >
+        {/* Scrollable content area */}
+        <div
+          style={{
+            flex: 1,
+            overflowY: "auto",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            paddingTop: "30vh",
+            paddingBottom: "var(--space-2xl)",
+            paddingLeft: "var(--space-lg)",
+            paddingRight: "var(--space-lg)",
+          }}
+        >
+          {/* Title */}
+          <h1
+            style={{
+              fontSize: "var(--size-lg)",
+              fontWeight: 500,
+              color: "var(--text-primary)",
+              textAlign: "center",
+              marginBottom: "var(--space-lg)",
+              lineHeight: 1.3,
+            }}
+          >
+            {t("chat.title")}
+          </h1>
+
+          {/* Input card */}
+          <InputCard
+            inputValue={inputValue}
+            setInputValue={setInputValue}
+            inputFocused={inputFocused}
+            setInputFocused={setInputFocused}
+            onKeyDown={handleKeyDown}
+            onSend={() => sendMessage(inputValue)}
+            loading={loading}
+            onStop={handleStop}
+            liteMode={liteMode}
+            setLiteMode={setLiteMode}
+            inputRef={inputRef}
+            t={t}
+          />
+
+          {/* Connect your apps row */}
+          {!connectDismissed && (
+            <div
+              style={{
+                width: "100%",
+                maxWidth: 620,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginTop: "var(--space-md)",
+                padding: "0 2px",
+                cursor: "pointer",
+              }}
+              onClick={() => onOpenSettings?.()}
+            >
+              <span
+                style={{
+                  fontSize: "var(--size-xs)",
+                  color: "var(--text-secondary)",
+                }}
+              >
+                Connect your apps to get better answers
+              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <AppIconSquare color="#4285F4" />
+                <AppIconSquare color="#E01E5A" />
+                <AppIconSquare color="#D44638" />
+                <AppIconSquare color="#7B68EE" />
+                <AppIconSquare color="#00A67E" />
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDismissConnect();
+                  }}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    color: "var(--text-secondary)",
+                    cursor: "pointer",
+                    padding: "0 0 0 4px",
+                    fontSize: 14,
+                    lineHeight: 1,
+                    display: "flex",
+                    alignItems: "center",
+                  }}
+                  title="Dismiss"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Suggestion pills */}
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              gap: "var(--space-sm)",
+              marginTop: "var(--space-lg)",
+              maxWidth: 620,
+              width: "100%",
+            }}
+          >
+            {suggestions.map((text, i) => (
+              <button
+                key={i}
+                onClick={() => handleSuggestionClick(text)}
+                style={{
+                  background: "transparent",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-full)",
+                  padding: "8px 18px",
+                  color: "var(--text-primary)",
+                  fontSize: "var(--size-sm)",
+                  cursor: "pointer",
+                  transition: "background var(--transition-fast), border-color var(--transition-fast)",
+                  whiteSpace: "nowrap",
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = "var(--bg-surface-alt)";
+                  e.currentTarget.style.borderColor = "var(--gold-dim)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = "transparent";
+                  e.currentTarget.style.borderColor = "var(--border)";
+                }}
+              >
+                {text}
+              </button>
+            ))}
+            {/* Chat library pill */}
+            <button
+              onClick={() => onOpenSettings?.()}
+              style={{
+                background: "transparent",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-full)",
+                padding: "8px 18px",
+                color: "var(--text-primary)",
+                fontSize: "var(--size-sm)",
+                cursor: "pointer",
+                transition: "background var(--transition-fast), border-color var(--transition-fast)",
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                whiteSpace: "nowrap",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = "var(--bg-surface-alt)";
+                e.currentTarget.style.borderColor = "var(--gold-dim)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = "transparent";
+                e.currentTarget.style.borderColor = "var(--border)";
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+              Chat library
+            </button>
+          </div>
+
+          {/* Error banner */}
+          {error && (
+            <div
+              style={{
+                maxWidth: 620,
+                width: "100%",
+                marginTop: "var(--space-md)",
+                padding: "var(--space-sm) var(--space-md)",
+                fontSize: "var(--size-xs)",
+                background: "rgba(184, 68, 85, 0.1)",
+                color: "var(--status-error)",
+                borderRadius: "var(--radius-md)",
+              }}
+            >
+              {error}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── Chat thread view ──
   return (
     <div
       style={{
@@ -303,7 +817,7 @@ ${context}`;
         overflow: "hidden",
       }}
     >
-      {/* Top bar */}
+      {/* Top bar with thread title */}
       <div
         style={{
           display: "flex",
@@ -335,7 +849,6 @@ ${context}`;
             alignItems: "center",
           }}
         >
-          {/* Bookmark icon */}
           <button
             style={{
               background: "transparent",
@@ -352,7 +865,6 @@ ${context}`;
               <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
             </svg>
           </button>
-          {/* More icon */}
           <button
             style={{
               background: "transparent",
@@ -382,94 +894,35 @@ ${context}`;
           padding: "var(--space-lg) var(--space-xl)",
         }}
       >
-        {!hasMessages ? (
-          /* Empty state with suggestions */
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              height: "100%",
-              gap: "var(--space-lg)",
-            }}
-          >
-            <h1
-              style={{
-                fontSize: "var(--size-xl)",
-                fontWeight: 600,
-                color: "var(--text-primary)",
-                textAlign: "center",
-                lineHeight: 1.3,
-              }}
-            >
-              {t("home.title")}
-            </h1>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "var(--space-sm)",
-                width: "100%",
-                maxWidth: 560,
-              }}
-            >
-              {suggestions.map((text, i) => (
-                <button
-                  key={i}
-                  onClick={() => handleSuggestionClick(text)}
-                  style={{
-                    background: "var(--bg-surface)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "var(--radius-md)",
-                    padding: "12px 16px",
-                    color: "var(--text-primary)",
-                    fontSize: "var(--size-sm)",
-                    textAlign: "left",
-                    cursor: "pointer",
-                    transition: "background var(--transition-fast), border-color var(--transition-fast)",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "var(--bg-surface-alt)";
-                    e.currentTarget.style.borderColor = "var(--gold-dim)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "var(--bg-surface)";
-                    e.currentTarget.style.borderColor = "var(--border)";
-                  }}
-                >
-                  {text}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          /* Messages list */
-          <div style={{ maxWidth: 720, margin: "0 auto", display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
-            {messages.map((msg, i) => (
-              <div key={i}>
-                {msg.role === "user" ? (
+        <div
+          style={{
+            maxWidth: 720,
+            margin: "0 auto",
+            display: "flex",
+            flexDirection: "column",
+            gap: 24,
+          }}
+        >
+          {messages.map((msg, i) => (
+            <div key={i}>
+              {msg.role === "user" ? (
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
                   <div
                     style={{
-                      display: "flex",
-                      justifyContent: "flex-end",
+                      maxWidth: "80%",
+                      background: "var(--bg-surface-alt)",
+                      borderRadius: "var(--radius-lg)",
+                      padding: "12px 16px",
+                      color: "var(--text-primary)",
+                      fontSize: "var(--size-base)",
+                      lineHeight: 1.6,
                     }}
                   >
-                    <div
-                      style={{
-                        maxWidth: "80%",
-                        background: "var(--bg-surface-alt)",
-                        borderRadius: "var(--radius-lg)",
-                        padding: "12px 16px",
-                        color: "var(--text-primary)",
-                        fontSize: "var(--size-base)",
-                        lineHeight: 1.6,
-                      }}
-                    >
-                      {msg.content}
-                    </div>
+                    {msg.content}
                   </div>
-                ) : (
+                </div>
+              ) : (
+                <div>
                   <div
                     style={{
                       fontSize: "var(--size-base)",
@@ -481,12 +934,36 @@ ${context}`;
                   >
                     {msg.content}
                   </div>
-                )}
-              </div>
-            ))}
+                  {/* Action icons for assistant messages */}
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                      marginTop: 6,
+                    }}
+                  >
+                    <ToolbarIconButton
+                      title="Copy"
+                      onClick={() => handleCopyMessage(msg.content)}
+                    >
+                      <CopyIcon />
+                    </ToolbarIconButton>
+                    <ToolbarIconButton title="Good response">
+                      <ThumbUpIcon />
+                    </ToolbarIconButton>
+                    <ToolbarIconButton title="Bad response">
+                      <ThumbDownIcon />
+                    </ToolbarIconButton>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
 
-            {/* Streaming content */}
-            {loading && streamingContent && (
+          {/* Streaming content */}
+          {loading && streamingContent && (
+            <div>
               <div
                 style={{
                   fontSize: "var(--size-base)",
@@ -498,27 +975,27 @@ ${context}`;
               >
                 {streamingContent}
               </div>
-            )}
+            </div>
+          )}
 
-            {/* Loading indicator */}
-            {loading && !streamingContent && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "8px 0",
-                  color: "var(--text-secondary)",
-                  fontSize: "var(--size-sm)",
-                }}
-              >
-                <span className="animate-pulse">{t("chat.thinking")}</span>
-              </div>
-            )}
+          {/* Loading indicator */}
+          {loading && !streamingContent && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 0",
+                color: "var(--text-secondary)",
+                fontSize: "var(--size-sm)",
+              }}
+            >
+              <span className="animate-pulse">{t("chat.thinking")}</span>
+            </div>
+          )}
 
-            <div ref={messagesEndRef} />
-          </div>
-        )}
+          <div ref={messagesEndRef} />
+        </div>
       </div>
 
       {/* Error banner */}
@@ -536,195 +1013,30 @@ ${context}`;
         </div>
       )}
 
-      {/* Bottom input bar */}
+      {/* Bottom input bar — sticky */}
       <div
         style={{
           borderTop: "1px solid var(--border)",
           padding: "var(--space-md) var(--space-xl)",
           flexShrink: 0,
+          display: "flex",
+          justifyContent: "center",
         }}
       >
-        <div style={{ maxWidth: 720, margin: "0 auto" }}>
-          <textarea
-            ref={inputRef}
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onFocus={() => setInputFocused(true)}
-            onBlur={() => setInputFocused(false)}
-            onKeyDown={handleKeyDown}
-            placeholder={t("chat.placeholder")}
-            rows={2}
-            style={{
-              width: "100%",
-              background: "var(--bg-surface)",
-              border: `1px solid ${inputFocused ? "var(--gold)" : "var(--border)"}`,
-              borderRadius: "var(--radius-lg)",
-              padding: "12px 16px",
-              color: "var(--text-primary)",
-              fontSize: "var(--size-base)",
-              fontFamily: "var(--font-sans)",
-              resize: "none",
-              outline: "none",
-              boxShadow: inputFocused ? "var(--shadow-glow)" : "none",
-              transition: "border-color var(--transition-fast), box-shadow var(--transition-fast)",
-            }}
-          />
-
-          {/* Toolbar */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "var(--space-sm)",
-              marginTop: "var(--space-sm)",
-            }}
-          >
-            {/* Attach button */}
-            <button
-              onClick={() => console.log("[SHOGUN] Attach: coming soon")}
-              title={t("common.coming_soon")}
-              style={{
-                background: "transparent",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-md)",
-                padding: "6px 10px",
-                color: "var(--text-secondary)",
-                fontSize: "var(--size-sm)",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: 4,
-              }}
-            >
-              + Attach
-            </button>
-
-            {/* Context button */}
-            <button
-              onClick={() => console.log("[SHOGUN] Context: coming soon")}
-              title={t("common.coming_soon")}
-              style={{
-                background: "transparent",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius-md)",
-                padding: "6px 10px",
-                color: "var(--text-secondary)",
-                fontSize: "var(--size-sm)",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: 4,
-              }}
-            >
-              Context
-            </button>
-
-            {/* Agent mode pill */}
-            <button
-              onClick={() => setAgentMode(!agentMode)}
-              style={{
-                background: agentMode ? "var(--gold)" : "transparent",
-                color: agentMode ? "#0A0A0A" : "var(--text-secondary)",
-                border: `1px solid ${agentMode ? "var(--gold)" : "var(--border)"}`,
-                borderRadius: "var(--radius-full)",
-                padding: "4px 14px",
-                fontSize: "var(--size-sm)",
-                fontWeight: 500,
-                cursor: "pointer",
-                transition: "all var(--transition-fast)",
-              }}
-            >
-              {t("home.mode_agent")}
-            </button>
-
-            {/* Memory mode pill */}
-            <button
-              onClick={() => setMemoryMode(!memoryMode)}
-              style={{
-                background: memoryMode ? "var(--gold)" : "transparent",
-                color: memoryMode ? "#0A0A0A" : "var(--text-secondary)",
-                border: `1px solid ${memoryMode ? "var(--gold)" : "var(--border)"}`,
-                borderRadius: "var(--radius-full)",
-                padding: "4px 14px",
-                fontSize: "var(--size-sm)",
-                fontWeight: 500,
-                cursor: "pointer",
-                transition: "all var(--transition-fast)",
-              }}
-            >
-              {t("home.mode_memory")}
-            </button>
-
-            {/* Spacer */}
-            <div style={{ flex: 1 }} />
-
-            {/* Stop button (when loading) */}
-            {loading && (
-              <button
-                onClick={handleStop}
-                style={{
-                  background: "transparent",
-                  border: "1px solid var(--border)",
-                  borderRadius: "var(--radius-md)",
-                  padding: "6px 10px",
-                  color: "var(--text-secondary)",
-                  fontSize: "var(--size-sm)",
-                  cursor: "pointer",
-                }}
-              >
-                {t("chat.stop")}
-              </button>
-            )}
-
-            {/* Mic icon */}
-            <button
-              onClick={() => console.log("[SHOGUN] Voice input: coming soon")}
-              title={t("common.coming_soon")}
-              style={{
-                background: "transparent",
-                border: "none",
-                color: "var(--text-secondary)",
-                fontSize: 18,
-                cursor: "pointer",
-                padding: 4,
-                display: "flex",
-                alignItems: "center",
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                <line x1="12" y1="19" x2="12" y2="23" />
-                <line x1="8" y1="23" x2="16" y2="23" />
-              </svg>
-            </button>
-
-            {/* Send button */}
-            <button
-              onClick={() => sendMessage(inputValue)}
-              title="Send"
-              disabled={loading}
-              style={{
-                background: "var(--gold)",
-                border: "none",
-                borderRadius: "var(--radius-full)",
-                width: 36,
-                height: 36,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: loading ? "not-allowed" : "pointer",
-                color: "#0A0A0A",
-                opacity: inputValue.trim() && !loading ? 1 : 0.5,
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="22" y1="2" x2="11" y2="13" />
-                <polygon points="22 2 15 22 11 13 2 9 22 2" />
-              </svg>
-            </button>
-          </div>
-        </div>
+        <InputCard
+          inputValue={inputValue}
+          setInputValue={setInputValue}
+          inputFocused={inputFocused}
+          setInputFocused={setInputFocused}
+          onKeyDown={handleKeyDown}
+          onSend={() => sendMessage(inputValue)}
+          loading={loading}
+          onStop={handleStop}
+          liteMode={liteMode}
+          setLiteMode={setLiteMode}
+          inputRef={inputRef}
+          t={t}
+        />
       </div>
     </div>
   );
