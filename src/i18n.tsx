@@ -268,7 +268,7 @@ const translations = {
   "home.mode_memory": { en: "Memory", ja: "メモリ" },
 
   // ── Sidebar (new V2 keys) ──
-  "sidebar.new_thread": { en: "New Thread", ja: "新スレッド" },
+  "sidebar.new_thread": { en: "New Chat", ja: "新しいチャット" },
   "sidebar.memory": { en: "Memory", ja: "メモリ" },
   "sidebar.routines": { en: "Routines", ja: "ルーティン" },
   "sidebar.memory_active": { en: "Memory Active", ja: "メモリ稼働中" },

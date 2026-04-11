@@ -24,7 +24,7 @@ const RESULT_GROUPS: ResultGroup[] = [
   {
     labelKey: "palette.actions",
     items: [
-      { icon: "+", label: "New Thread", shortcut: "T", action: "navigate", target: "thread" },
+      { icon: "+", label: "New Chat", shortcut: "N", action: "navigate", target: "thread" },
       { icon: "~", label: "Run Morning Briefing", action: "action" },
     ],
   },

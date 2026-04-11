@@ -19,9 +19,10 @@ interface SidebarProps {
   activeThreadId?: string;
   onSelectThread?: (id: string) => void;
   onNewThread?: () => void;
+  onOpenSettings?: () => void;
 }
 
-function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threads = [], activeThreadId, onSelectThread, onNewThread }: SidebarProps) {
+function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threads = [], activeThreadId, onSelectThread, onNewThread, onOpenSettings }: SidebarProps) {
   const { t } = useI18n();
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showContextPanel, setShowContextPanel] = useState(false);
@@ -297,7 +298,7 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threa
                 <p className="truncate" style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>{email}</p>
               </div>
             )}
-            <MenuItem label={t("sidebar.settings")} onClick={() => { setShowAccountMenu(false); onNavigate("settings"); }} />
+            <MenuItem label={t("sidebar.settings")} onClick={() => { setShowAccountMenu(false); if (onOpenSettings) onOpenSettings(); else onNavigate("settings"); }} />
             <MenuItem label={t("sidebar.upgrade")} onClick={() => { setShowAccountMenu(false); window.open("https://syogun.com/#pricing", "_blank"); }} />
             <MenuItem label={t("sidebar.mobile")} onClick={() => { setShowAccountMenu(false); window.open("https://syogun.com/mobile", "_blank"); }} />
             <div className="my-1 h-px mx-3" style={{ background: "var(--border)" }} />

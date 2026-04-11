@@ -52,6 +52,7 @@ function App() {
   const [hasMore, setHasMore] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const PAGE_SIZE = 50;
 
@@ -88,7 +89,7 @@ function App() {
 
   const createNewThread = useCallback(() => {
     const id = generateId();
-    const newThread: Thread = { id, title: "New Thread", messages: [] };
+    const newThread: Thread = { id, title: "New Chat", messages: [] };
     setThreads((prev) => [newThread, ...prev]);
     setActiveThreadId(id);
     return id;
@@ -191,22 +192,24 @@ function App() {
       }
       if (e.metaKey && e.key === ",") {
         e.preventDefault();
-        setPage("settings");
+        setShowSettings(true);
       }
       if (e.key === "Escape") {
-        if (commandPaletteOpen) {
+        if (showSettings) {
+          setShowSettings(false);
+        } else if (commandPaletteOpen) {
           setCommandPaletteOpen(false);
         } else if (page === "detail") {
           setPage("search");
           setSelectedCapture(null);
-        } else if (page === "settings" || page === "agents" || page === "meetings" || page === "memory" || page === "routines") {
+        } else if (page === "agents" || page === "meetings" || page === "memory" || page === "routines") {
           setPage("thread");
         }
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [page, commandPaletteOpen]);
+  }, [page, commandPaletteOpen, showSettings]);
 
   // Search
   const search = useCallback(async (q: string, append = false) => {
@@ -341,6 +344,7 @@ function App() {
         activeThreadId={activeThreadId}
         onSelectThread={handleSelectThread}
         onNewThread={handleNewThread}
+        onOpenSettings={() => setShowSettings(true)}
       />
 
       <main className="flex-1 flex flex-col overflow-hidden">
@@ -390,14 +394,16 @@ function App() {
         {page === "meetings" && <MeetingNotesPage />}
         {page === "routines" && <RoutinesPage />}
 
-        {page === "settings" && (
-          <SettingsPage
-            onBack={() => setPage("thread")}
-            email={authState.email}
-            onSignOut={handleSignOut}
-          />
-        )}
       </main>
+
+      {/* Settings modal overlay */}
+      {showSettings && (
+        <SettingsPage
+          onClose={() => setShowSettings(false)}
+          email={authState.email}
+          onSignOut={handleSignOut}
+        />
+      )}
 
       {/* Command Palette overlay */}
       <CommandPalette
