@@ -110,10 +110,11 @@ Comparison:
   Bring your own key    ✗          ✗            ✗          ✓
 
 BYOK callout:
-  We don't make money on your AI usage.
+  On Pro, we don't make money on your AI usage.
 
   Bring your own API key — Claude, GPT-4o, Gemini, whatever you prefer.
-  SHOGUN charges $0 for AI. We just make it work harder.
+  SHOGUN Pro charges $0 for AI. We just make it work harder.
+  Free and Standard plans include built-in AI at no extra cost.
 
 ---
 
@@ -136,28 +137,38 @@ BYOK callout:
 ## PRICING SECTION
 
 Header:
-  One plan. No surprises.
+  Start free. Scale when you're ready.
 
-Plan:
-  SHOGUN
+Plans:
 
-  $49 / month  (billed annually — save $156/year)
-  $62 / month  (billed monthly)
+  FREE — $0
+  ✓  Work Memory (limited capture)
+  ✓  Budget AI model
+  ✓  Limited agent runs
+  ✓  Mobile access
 
-  ✓  Work Memory — unlimited capture
-  ✓  Always-on Agent — 24/7 task execution
+  STANDARD — $49/mo (annual) · $62/mo (monthly)
+  ✓  Full Work Memory (capped)
+  ✓  Built-in API access
+  ✓  1–2 always-on agents
+  ✓  Morning digest
   ✓  Mobile access — iOS + Android
-  ✓  Bring your own API key (Claude / GPT-4o / Gemini)
   ✓  Automatic meeting transcription
-  ✓  Morning digest — what your agent handled overnight
 
-  7-day free trial · No credit card required
+  PRO — $99/mo (annual) · $125/mo (monthly)
+  ✓  Bring Your Own Key (Claude / GPT-4o / Gemini)
+  ✓  Model selection — use any supported model
+  ✓  Unlimited memory & agents
+  ✓  Pipes (workflow automation)
+  ✓  Memory API
+  ✓  Analytics dashboard
+  ✓  Everything in Standard
 
-  [ Start free trial ]
+  [ Start free ]
 
 Under pricing:
-  We charge for the OS. Never for AI.
-  Your API key, your costs, your control.
+  Free tier — try before you buy, no credit card required.
+  Pro tier — BYOK, your API key, your costs, your control.
 
   Team plan: Coming soon.
 
@@ -186,11 +197,12 @@ A: Yes. SHOGUN reads your screen but stores only text — no screenshots.
 
 Q: What AI models does SHOGUN support?
 
-A: All of them. Bring your own API key from:
+A: Free and Standard plans include a built-in API with a capable model.
+   On Pro, bring your own API key from:
    Anthropic (Claude), OpenAI (GPT-4o), Google (Gemini),
    or any OpenAI-compatible endpoint.
-   SHOGUN routes your context through your key.
-   We charge nothing for AI usage.
+   Pro users choose their model and pay their own API costs directly —
+   zero markup from us.
 
 
 Q: What happens to my data if I cancel?
@@ -219,8 +231,8 @@ A: No. SHOGUN uses macOS Accessibility API —
 
   Ready to have an agent that works while you sleep?
 
-  Start your 7-day free trial.
-  No credit card. No setup. Install and forget.
+  Start free — no credit card, no setup.
+  Upgrade to Standard or Pro when you're ready.
 
   [ Download for Mac ]
 

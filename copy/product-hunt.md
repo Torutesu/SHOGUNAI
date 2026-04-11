@@ -90,9 +90,12 @@ No throttling. No markup. No routing to cheaper providers.
 
 💰  PRICING
 
-  $49/month (annual) · $62/month (monthly)
-  7-day free trial · No credit card required
-  Team plan coming soon
+  Free — $0 (budget model, limited memory & agents — try before you buy)
+  Standard — $49/month (annual) · $62/month (monthly) — built-in API, full memory
+  Pro — $99/month (annual) · $125/month (monthly) — BYOK, unlimited everything, Pipes, Memory API
+
+  Free tier requires no credit card.
+  Team plan coming soon.
 
 ──────────────────────────────
 
@@ -119,7 +122,7 @@ The memory tools were great for search.
 But none of them actually did anything.
 
 So we built SHOGUN: work memory + always-on agent.
-Tauri app, Accessibility API (not screenshots), BYOK, 7-day trial.
+Tauri app, Accessibility API (not screenshots), free tier to try, BYOK on Pro.
 
 Three questions I'd love your feedback on:
 
@@ -212,7 +215,7 @@ Body:
   Happy to discuss architecture, competitive landscape,
   or why Tauri over Electron.
 
-  Try it: syogun.com (7-day free trial, no CC)
+  Try it: syogun.com (free tier, no CC — Pro for BYOK at $99/mo)
 
 ---
 

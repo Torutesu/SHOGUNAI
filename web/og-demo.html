@@ -8,14 +8,14 @@
   <meta property="og:description" content="Screen memory + always-on agents. BYOK. 7-day free trial.">
   <meta property="og:image" content="https://syogun.com/og-preview.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
   <style>
-    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; border-radius: 0 !important; }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
-      background: #080808;
+      background: #0A0A0A;
       color: #e5e5e5;
-      font-family: 'DM Sans', system-ui, sans-serif;
+      font-family: 'Inter', 'Noto Sans JP', system-ui, sans-serif;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -26,8 +26,9 @@
     .og-card {
       width: 1200px;
       height: 630px;
-      background: #080808;
+      background: #0A0A0A;
       border: 1px solid #2a2a2a;
+      border-radius: 14px;
       position: relative;
       overflow: hidden;
       display: flex;
@@ -44,10 +45,10 @@
     }
 
     .og-logo {
-      font-family: 'Bebas Neue', sans-serif;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif; font-weight: 700;
       font-size: 56px;
       letter-spacing: 12px;
-      color: #C8A96E;
+      color: #C9A84C;
       line-height: 1;
     }
 
@@ -73,13 +74,15 @@
       font-size: 11px;
       padding: 5px 12px;
       border: 1px solid #2a2a2a;
+      border-radius: 4px;
       color: #888;
       letter-spacing: 1px;
     }
 
     .og-pill.accent {
-      border-color: #C8A96E;
-      color: #C8A96E;
+      border-color: #C9A84C;
+      color: #C9A84C;
+      border-radius: 4px;
     }
 
     /* Right: animated content */
@@ -101,10 +104,10 @@
     .og-panel.active { opacity: 1; }
 
     .og-panel-label {
-      font-family: 'Bebas Neue', sans-serif;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif; font-weight: 700;
       font-size: 10px;
       letter-spacing: 3px;
-      color: #C8A96E;
+      color: #C9A84C;
       padding: 16px 24px 0;
     }
 
@@ -124,7 +127,7 @@
     .og-feed-app {
       font-size: 10px;
       font-weight: 600;
-      color: #C8A96E;
+      color: #C9A84C;
     }
 
     .og-feed-text {
@@ -172,16 +175,17 @@
     .og-digest {
       margin: 8px 24px;
       padding: 12px 16px;
-      border: 1px solid #C8A96E;
+      border: 1px solid #C9A84C;
+      border-radius: 8px;
       opacity: 0;
       animation: ogSlide 0.5s ease forwards;
     }
 
     .og-digest-title {
-      font-family: 'Bebas Neue', sans-serif;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif; font-weight: 700;
       font-size: 10px;
       letter-spacing: 2px;
-      color: #C8A96E;
+      color: #C9A84C;
       margin-bottom: 8px;
     }
 
@@ -211,7 +215,7 @@
       color: #555;
     }
 
-    .og-url { color: #C8A96E; font-weight: 500; }
+    .og-url { color: #C9A84C; font-weight: 500; }
 
     /* Cycle indicator */
     .og-cycle {
@@ -225,10 +229,11 @@
     .og-cycle-dot {
       width: 6px;
       height: 6px;
+      border-radius: 50%;
       background: #2a2a2a;
     }
 
-    .og-cycle-dot.active { background: #C8A96E; }
+    .og-cycle-dot.active { background: #C9A84C; }
   </style>
 </head>
 <body>
@@ -244,8 +249,8 @@
     <div class="og-pills">
       <span class="og-pill accent">BYOK</span>
       <span class="og-pill">macOS</span>
-      <span class="og-pill">$49/mo</span>
-      <span class="og-pill">7-day trial</span>
+      <span class="og-pill">Free tier</span>
+      <span class="og-pill">From $49/mo</span>
     </div>
   </div>
 
@@ -267,9 +272,9 @@
     <div class="og-panel" id="panel2">
       <div class="og-panel-label">INSTANT RECALL</div>
       <div style="padding:12px 24px;">
-        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #2a2a2a;background:#111;margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #2a2a2a;border-radius:8px;background:#111;margin-bottom:12px;">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-          <span id="ogSearchText" style="font-size:12px;color:#e5e5e5;"></span><span style="display:inline-block;width:1px;height:14px;background:#C8A96E;animation:blink 0.8s step-end infinite;vertical-align:middle;"></span>
+          <span id="ogSearchText" style="font-size:12px;color:#e5e5e5;"></span><span style="display:inline-block;width:1px;height:14px;background:#C9A84C;animation:blink 0.8s step-end infinite;vertical-align:middle;"></span>
         </div>
         <div id="ogSearchResults"></div>
       </div>

@@ -121,7 +121,11 @@ function SettingsPage({
 
   const handleAddApp = async () => {
     if (!newApp.trim() || !settings) return;
-    await invoke("add_excluded_app", { app: newApp.trim() });
+    try {
+      await invoke("add_excluded_app", { app: newApp.trim() });
+    } catch (e) {
+      console.error("add_excluded_app failed:", e);
+    }
     setSettings({
       ...settings,
       excluded_apps: [...settings.excluded_apps, newApp.trim()],
@@ -131,7 +135,11 @@ function SettingsPage({
 
   const handleRemoveApp = async (app: string) => {
     if (!settings) return;
-    await invoke("remove_excluded_app", { app });
+    try {
+      await invoke("remove_excluded_app", { app });
+    } catch (e) {
+      console.error("remove_excluded_app failed:", e);
+    }
     setSettings({
       ...settings,
       excluded_apps: settings.excluded_apps.filter((a) => a !== app),
@@ -140,12 +148,16 @@ function SettingsPage({
 
   const handleSetApiKey = async (provider: string, key: string) => {
     if (!settings) return;
-    if (key.trim()) {
-      await invoke("set_api_key", { provider, key: key.trim() });
-    } else {
-      await invoke("remove_api_key", { provider });
+    try {
+      if (key.trim()) {
+        await invoke("set_api_key", { provider, key: key.trim() });
+      } else {
+        await invoke("remove_api_key", { provider });
+      }
+    } catch (e) {
+      console.error("set/remove api key failed:", e);
     }
-    invoke<Settings>("get_settings").then(setSettings);
+    invoke<Settings>("get_settings").then(setSettings).catch(console.error);
   };
 
   const handleExportData = async () => {

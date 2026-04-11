@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useI18n } from "../i18n";
 
-export default function HomePage() {
+interface HomePageProps {
+  onSend?: (text: string) => void;
+}
+
+export default function HomePage({ onSend }: HomePageProps) {
   const { t } = useI18n();
   const [inputValue, setInputValue] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
@@ -14,6 +18,30 @@ export default function HomePage() {
     t("home.suggest_briefing"),
     t("home.suggest_memory"),
   ];
+
+  const handleSend = () => {
+    const text = inputValue.trim();
+    if (!text) return;
+    if (onSend) {
+      onSend(text);
+    }
+    setInputValue("");
+  };
+
+  const handleSuggestionClick = (text: string) => {
+    setInputValue(text);
+    if (onSend) {
+      onSend(text);
+    }
+    setInputValue("");
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
 
   return (
     <div
@@ -47,6 +75,7 @@ export default function HomePage() {
           onChange={(e) => setInputValue(e.target.value)}
           onFocus={() => setInputFocused(true)}
           onBlur={() => setInputFocused(false)}
+          onKeyDown={handleKeyDown}
           placeholder={t("home.placeholder")}
           rows={3}
           style={{
@@ -76,6 +105,8 @@ export default function HomePage() {
         >
           {/* Attach button */}
           <button
+            onClick={() => console.log("[SHOGUN] Attach: coming soon")}
+            title={t("common.coming_soon")}
             style={{
               background: "transparent",
               border: `1px solid var(--border)`,
@@ -94,6 +125,8 @@ export default function HomePage() {
 
           {/* Context button */}
           <button
+            onClick={() => console.log("[SHOGUN] Context: coming soon")}
+            title={t("common.coming_soon")}
             style={{
               background: "transparent",
               border: `1px solid var(--border)`,
@@ -151,6 +184,8 @@ export default function HomePage() {
 
           {/* Mic icon */}
           <button
+            onClick={() => console.log("[SHOGUN] Voice input: coming soon")}
+            title={t("common.coming_soon")}
             style={{
               background: "transparent",
               border: "none",
@@ -161,7 +196,6 @@ export default function HomePage() {
               display: "flex",
               alignItems: "center",
             }}
-            title="Voice input"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
@@ -173,6 +207,8 @@ export default function HomePage() {
 
           {/* Send button */}
           <button
+            onClick={handleSend}
+            title="Send"
             style={{
               background: "var(--gold)",
               border: "none",
@@ -184,8 +220,8 @@ export default function HomePage() {
               justifyContent: "center",
               cursor: "pointer",
               color: "#0A0A0A",
+              opacity: inputValue.trim() ? 1 : 0.5,
             }}
-            title="Send"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="22" y1="2" x2="11" y2="13" />
@@ -208,6 +244,7 @@ export default function HomePage() {
         {suggestions.map((text, i) => (
           <button
             key={i}
+            onClick={() => handleSuggestionClick(text)}
             style={{
               background: "var(--bg-surface)",
               border: "1px solid var(--border)",

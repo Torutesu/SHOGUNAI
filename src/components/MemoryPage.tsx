@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { useI18n } from "../i18n";
 
 const FILTERS = [
@@ -9,42 +10,123 @@ const FILTERS = [
   "memory.filter_documents",
 ] as const;
 
+const FILTER_NODE_TYPES: Record<number, string | null> = {
+  0: null,       // All
+  1: "person",   // People
+  2: "project",  // Projects
+  3: "task",     // Tasks
+  4: "document", // Documents
+};
+
 const PLACEHOLDER_ENTRIES = [
   {
     title: "Meeting with Design Team",
     meta: "Figma - 2 minutes ago",
     snippet:
       "Discussed new component library structure and agreed on token naming conventions. Action items assigned to Tanaka and Yamamoto.",
+    nodeType: "project",
   },
   {
     title: "Slack: #engineering",
     meta: "Slack - 18 minutes ago",
     snippet:
       "Deployment pipeline discussion. CI/CD migration to GitHub Actions approved. Timeline set for next sprint.",
+    nodeType: "task",
   },
   {
     title: "Project X PRD Review",
     meta: "Google Docs - 1 hour ago",
     snippet:
       "Reviewed product requirements document. Key changes to user onboarding flow and pricing tier structure noted.",
+    nodeType: "document",
   },
   {
     title: "Code Review: auth-refactor",
     meta: "VS Code - 3 hours ago",
     snippet:
       "Reviewed authentication module refactor. OAuth2 PKCE flow implementation looks solid. Minor comments on error handling.",
+    nodeType: "task",
   },
 ];
+
+interface KnowledgeNode {
+  title: string;
+  meta: string;
+  snippet: string;
+  nodeType?: string;
+}
+
+interface KnowledgeStats {
+  total: number;
+  people: number;
+  projects: number;
+  lastCaptured: string;
+}
 
 export default function MemoryPage() {
   const { t } = useI18n();
   const [activeFilter, setActiveFilter] = useState(0);
+  const [entries, setEntries] = useState<KnowledgeNode[]>(PLACEHOLDER_ENTRIES);
+  const [statsData, setStatsData] = useState<KnowledgeStats>({
+    total: 1247,
+    people: 83,
+    projects: 12,
+    lastCaptured: "2m ago",
+  });
+
+  // Load real stats on mount
+  useEffect(() => {
+    invoke<KnowledgeStats>("get_knowledge_stats")
+      .then((data) => {
+        if (data) setStatsData(data);
+      })
+      .catch(() => {
+        // Fallback: keep placeholder stats
+      });
+  }, []);
+
+  // Load entries when filter changes
+  useEffect(() => {
+    const nodeType = FILTER_NODE_TYPES[activeFilter];
+    invoke<KnowledgeNode[]>("get_knowledge_nodes", {
+      nodeType: nodeType,
+      limit: 20,
+    })
+      .then((data) => {
+        if (data && data.length > 0) {
+          setEntries(data);
+        } else {
+          // Fallback to filtered placeholders
+          if (nodeType) {
+            setEntries(
+              PLACEHOLDER_ENTRIES.filter((e) => e.nodeType === nodeType)
+            );
+          } else {
+            setEntries(PLACEHOLDER_ENTRIES);
+          }
+        }
+      })
+      .catch(() => {
+        // Fallback to filtered placeholders
+        if (nodeType) {
+          setEntries(
+            PLACEHOLDER_ENTRIES.filter((e) => e.nodeType === nodeType)
+          );
+        } else {
+          setEntries(PLACEHOLDER_ENTRIES);
+        }
+      });
+  }, [activeFilter]);
+
+  const handleSearchClick = () => {
+    console.log("[SHOGUN] Memory search: coming soon");
+  };
 
   const stats = [
-    { value: "1,247", label: t("memory.total") },
-    { value: "83", label: t("memory.people") },
-    { value: "12", label: t("memory.projects") },
-    { value: "2m ago", label: t("memory.last_captured") },
+    { value: statsData.total.toLocaleString(), label: t("memory.total") },
+    { value: String(statsData.people), label: t("memory.people") },
+    { value: String(statsData.projects), label: t("memory.projects") },
+    { value: statsData.lastCaptured, label: t("memory.last_captured") },
   ];
 
   return (
@@ -80,7 +162,10 @@ export default function MemoryPage() {
             display: "flex",
             alignItems: "center",
             gap: "var(--space-sm)",
+            cursor: "pointer",
           }}
+          onClick={handleSearchClick}
+          title={t("common.coming_soon")}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8" />
@@ -154,7 +239,20 @@ export default function MemoryPage() {
 
       {/* Memory Feed Timeline */}
       <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-        {PLACEHOLDER_ENTRIES.map((entry, i) => (
+        {entries.length === 0 && (
+          <p
+            style={{
+              fontSize: "var(--size-sm)",
+              color: "var(--text-disabled)",
+              fontStyle: "italic",
+              padding: "var(--space-lg) 0",
+              textAlign: "center",
+            }}
+          >
+            No memories found for this filter.
+          </p>
+        )}
+        {entries.map((entry, i) => (
           <div
             key={i}
             style={{
@@ -181,7 +279,7 @@ export default function MemoryPage() {
                   flexShrink: 0,
                 }}
               />
-              {i < PLACEHOLDER_ENTRIES.length - 1 && (
+              {i < entries.length - 1 && (
                 <div
                   style={{
                     width: 1,

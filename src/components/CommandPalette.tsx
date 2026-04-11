@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useI18n } from "../i18n";
 
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
+  onNavigate?: (page: string) => void;
 }
 
 interface ResultItem {
   icon: string;
   label: string;
   shortcut?: string;
+  action: "navigate" | "action";
+  target?: string;
 }
 
 interface ResultGroup {
@@ -21,41 +24,86 @@ const RESULT_GROUPS: ResultGroup[] = [
   {
     labelKey: "palette.actions",
     items: [
-      { icon: "+", label: "New Thread", shortcut: "T" },
-      { icon: "~", label: "Run Morning Briefing" },
+      { icon: "+", label: "New Thread", shortcut: "T", action: "navigate", target: "thread" },
+      { icon: "~", label: "Run Morning Briefing", action: "action" },
     ],
   },
   {
     labelKey: "palette.navigation",
     items: [
-      { icon: "^", label: "Memory", shortcut: "M" },
-      { icon: "#", label: "Routines", shortcut: "R" },
+      { icon: "^", label: "Memory", shortcut: "M", action: "navigate", target: "memory" },
+      { icon: "#", label: "Routines", shortcut: "R", action: "navigate", target: "routines" },
     ],
   },
   {
     labelKey: "palette.settings_group",
     items: [
-      { icon: "*", label: "API Keys & BYOK" },
-      { icon: "!", label: "Privacy Controls" },
+      { icon: "*", label: "API Keys & BYOK", action: "navigate", target: "settings" },
+      { icon: "!", label: "Privacy Controls", action: "navigate", target: "settings" },
     ],
   },
 ];
 
-export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
+export default function CommandPalette({ open, onClose, onNavigate }: CommandPaletteProps) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
 
   if (!open) return null;
 
-  // Flatten items for active index tracking
+  // Filter results based on query
+  const filteredGroups = query.trim()
+    ? RESULT_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) =>
+          item.label.toLowerCase().includes(query.toLowerCase())
+        ),
+      })).filter((group) => group.items.length > 0)
+    : RESULT_GROUPS;
+
+  // Flatten items for keyboard navigation
+  const flatItems: ResultItem[] = [];
+  filteredGroups.forEach((group) => {
+    group.items.forEach((item) => flatItems.push(item));
+  });
+
+  const handleItemClick = (item: ResultItem) => {
+    if (item.action === "navigate" && item.target && onNavigate) {
+      onNavigate(item.target);
+    } else {
+      console.log("[SHOGUN] Action:", item.label);
+    }
+    setQuery("");
+    onClose();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((prev) => Math.min(prev + 1, flatItems.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((prev) => Math.max(prev - 1, 0));
+    } else if (e.key === "Enter" && activeIndex >= 0 && activeIndex < flatItems.length) {
+      e.preventDefault();
+      handleItemClick(flatItems[activeIndex]);
+    } else if (e.key === "Escape") {
+      setQuery("");
+      onClose();
+    }
+  };
+
+  // Track flat index for rendering
   let flatIndex = -1;
 
   return (
     <>
       {/* Backdrop */}
       <div
-        onClick={onClose}
+        onClick={() => {
+          setQuery("");
+          onClose();
+        }}
         style={{
           position: "fixed",
           inset: 0,
@@ -88,7 +136,11 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
         <input
           autoFocus
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActiveIndex(-1);
+          }}
+          onKeyDown={handleKeyDown}
           placeholder={t("palette.placeholder")}
           style={{
             width: "100%",
@@ -127,7 +179,19 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
             paddingBottom: "var(--space-sm)",
           }}
         >
-          {RESULT_GROUPS.map((group) => (
+          {filteredGroups.length === 0 && (
+            <div
+              style={{
+                padding: "var(--space-lg) 20px",
+                fontSize: "var(--size-sm)",
+                color: "var(--text-disabled)",
+                textAlign: "center",
+              }}
+            >
+              No results found
+            </div>
+          )}
+          {filteredGroups.map((group) => (
             <div key={group.labelKey}>
               {/* Group label */}
               <div
@@ -146,12 +210,13 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
               {/* Items */}
               {group.items.map((item) => {
                 flatIndex++;
-                const isActive = flatIndex === activeIndex;
+                const currentFlatIndex = flatIndex;
+                const isActive = currentFlatIndex === activeIndex;
                 return (
                   <div
                     key={item.label}
-                    onMouseEnter={() => setActiveIndex(flatIndex)}
-                    onClick={onClose}
+                    onMouseEnter={() => setActiveIndex(currentFlatIndex)}
+                    onClick={() => handleItemClick(item)}
                     style={{
                       height: 44,
                       padding: "0 20px",

@@ -252,7 +252,14 @@ function App() {
       />
 
       <main className="flex-1 flex flex-col overflow-hidden">
-        {page === "thread" && <HomePage />}
+        {page === "thread" && (
+          <HomePage
+            onSend={(text) => {
+              setQuery(text);
+              setPage("search");
+            }}
+          />
+        )}
 
         {page === "search" && !selectedCapture && (
           <>
@@ -301,7 +308,14 @@ function App() {
       </main>
 
       {/* Command Palette overlay */}
-      <CommandPalette open={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        onNavigate={(p: string) => {
+          setPage(p as Page);
+          setCommandPaletteOpen(false);
+        }}
+      />
 
       <LanguageToggle />
     </div>

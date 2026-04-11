@@ -17,6 +17,9 @@ const translations = {
   "common.disconnect": { en: "Disconnect", ja: "切断" },
   "common.connected": { en: "Connected", ja: "接続済み" },
   "common.clear": { en: "Clear", ja: "クリア" },
+  "common.coming_soon": { en: "Coming soon", ja: "近日公開" },
+  "common.enabled": { en: "Enabled", ja: "有効" },
+  "common.disabled": { en: "Disabled", ja: "無効" },
 
   // ── Auth ──
   "auth.title": { en: "SHOGUN", ja: "SHOGUN" },
