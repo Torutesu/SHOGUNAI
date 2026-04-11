@@ -9,7 +9,7 @@ export interface Message {
 
 interface ChatSettings {
   apiKey: string;
-  provider: "anthropic" | "openai";
+  provider: "anthropic" | "openai" | "google";
 }
 
 interface HomePageProps {
@@ -784,11 +784,11 @@ export default function HomePage({
       api_keys: Array<{ provider: string; key: string; enabled: boolean }>;
     }>("get_settings")
       .then((settings) => {
-        const key = settings.api_keys.find((k) => k.enabled);
+        const key = settings.api_keys.find((k) => k.enabled && k.key);
         if (key) {
           setChatSettings({
             apiKey: key.key,
-            provider: key.provider as "anthropic" | "openai",
+            provider: key.provider as "anthropic" | "openai" | "google",
           });
         }
       })
@@ -917,7 +917,40 @@ ${context}`;
       }
 
       return streamAnthropicResponse(resp);
+    } else if (chatSettings.provider === "google") {
+      // Gemini API (non-streaming for simplicity, then return full text)
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${chatSettings.apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              ...history.map((m) => ({
+                role: m.role === "assistant" ? "model" : "user",
+                parts: [{ text: m.content }],
+              })),
+              { role: "user", parts: [{ text: userMessage }] },
+            ],
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: { maxOutputTokens: 4096 },
+          }),
+          signal: abortRef.current.signal,
+        },
+      );
+
+      if (!resp.ok) {
+        const errBody = await resp.json().catch(() => ({}));
+        const errMsg = (errBody as any)?.error?.message || `Gemini API error: ${resp.status}`;
+        throw new Error(errMsg);
+      }
+
+      const data = await resp.json();
+      const text = (data as any)?.candidates?.[0]?.content?.parts?.[0]?.text || "No response from Gemini";
+      setStreamingContent(text);
+      return text;
     } else {
+      // OpenAI
       const resp = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
