@@ -681,6 +681,57 @@ function SettingsPage({
           <option value="custom">Custom</option>
         </select>
       </SettingRow>
+
+      <div style={{ borderTop: "1px solid var(--border)", paddingTop: "var(--space-md)", marginTop: "var(--space-sm)" }}>
+        <p style={{ fontSize: "var(--size-sm)", fontWeight: 600, color: "var(--text-primary)", marginBottom: "var(--space-sm)" }}>API Keys (BYOK)</p>
+        <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", marginBottom: "var(--space-md)", lineHeight: 1.5 }}>
+          Bring your own API key. SHOGUN charges $0 for AI usage. Your key is stored securely in the macOS Keychain.
+        </p>
+        {[
+          { id: "anthropic", name: "Anthropic (Claude)", placeholder: "sk-ant-..." },
+          { id: "openai", name: "OpenAI (GPT / DALL-E)", placeholder: "sk-..." },
+          { id: "google", name: "Google (Gemini)", placeholder: "AI..." },
+        ].map((provider) => {
+          const existing = settings?.api_keys?.find((k) => k.provider === provider.id);
+          return (
+            <div key={provider.id} style={{ marginBottom: "var(--space-md)" }}>
+              <label style={{ fontSize: "var(--size-xs)", fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>
+                {provider.name}
+                {existing && <span style={{ color: "var(--status-active)", marginLeft: 8 }}>✓ Connected</span>}
+              </label>
+              <input
+                type="password"
+                defaultValue={existing?.key || ""}
+                placeholder={provider.placeholder}
+                onBlur={(e) => {
+                  const val = e.target.value.trim();
+                  if (val) {
+                    invoke("set_api_key", { provider: provider.id, key: val }).catch(console.error);
+                  } else if (existing) {
+                    invoke("remove_api_key", { provider: provider.id }).catch(console.error);
+                  }
+                  // Reload settings
+                  invoke<Settings>("get_settings").then(setSettings).catch(() => {});
+                }}
+                style={{
+                  width: "100%",
+                  padding: "8px 12px",
+                  fontSize: "var(--size-sm)",
+                  background: "var(--bg-input)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-md)",
+                  color: "var(--text-primary)",
+                  outline: "none",
+                  fontFamily: "var(--font-mono)",
+                }}
+              />
+            </div>
+          );
+        })}
+        <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", lineHeight: 1.4 }}>
+          Keys are saved when you click outside the field. BYOK users are responsible for their own API usage.
+        </p>
+      </div>
     </div>
   );
 

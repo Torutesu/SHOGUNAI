@@ -218,6 +218,10 @@ const KamonLogo = () => (
   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" style={{ color: "var(--gold)" }}>
     <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
     <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.5" />
+    <line x1="12" y1="2" x2="12" y2="8" stroke="currentColor" strokeWidth="1.5" />
+    <line x1="12" y1="16" x2="12" y2="22" stroke="currentColor" strokeWidth="1.5" />
+    <line x1="2" y1="12" x2="8" y2="12" stroke="currentColor" strokeWidth="1.5" />
+    <line x1="16" y1="12" x2="22" y2="12" stroke="currentColor" strokeWidth="1.5" />
   </svg>
 );
 
