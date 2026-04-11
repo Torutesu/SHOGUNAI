@@ -108,6 +108,23 @@ function App() {
     setPage("thread");
   }, []);
 
+  const handleDeleteThread = useCallback((id: string) => {
+    setThreads((prev) => prev.filter((t) => t.id !== id));
+    // If we deleted the active thread, switch to another or create new
+    if (id === activeThreadId) {
+      setThreads((prev) => {
+        if (prev.length > 0) {
+          setActiveThreadId(prev[0].id);
+        } else {
+          const newId = generateId();
+          setActiveThreadId(newId);
+          return [{ id: newId, title: "New Chat", messages: [] }];
+        }
+        return prev;
+      });
+    }
+  }, [activeThreadId]);
+
   const handleMessagesChange = useCallback((newMessages: Message[]) => {
     setThreads((prev) =>
       prev.map((t) =>
@@ -510,6 +527,7 @@ function App() {
         activeThreadId={activeThreadId}
         onSelectThread={handleSelectThread}
         onNewThread={handleNewThread}
+        onDeleteThread={handleDeleteThread}
         onOpenSettings={() => setShowSettings(true)}
         onOpenSearch={() => setCommandPaletteOpen(true)}
       />

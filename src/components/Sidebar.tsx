@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open as shellOpen } from "@tauri-apps/plugin-shell";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useI18n } from "../i18n";
 
 export type Page = "thread" | "search" | "agents" | "memory" | "meetings" | "routines" | "settings";
@@ -20,13 +20,28 @@ interface SidebarProps {
   activeThreadId?: string;
   onSelectThread?: (id: string) => void;
   onNewThread?: () => void;
+  onDeleteThread?: (id: string) => void;
   onOpenSettings?: () => void;
   onOpenSearch?: () => void;
 }
 
-function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threads = [], activeThreadId, onSelectThread, onNewThread, onOpenSettings, onOpenSearch }: SidebarProps) {
+function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threads = [], activeThreadId, onSelectThread, onNewThread, onDeleteThread, onOpenSettings, onOpenSearch }: SidebarProps) {
   const { t } = useI18n();
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{ threadId: string; x: number; y: number } | null>(null);
+  const contextMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close context menu on outside click
+  useEffect(() => {
+    if (!contextMenu) return;
+    const handler = (e: MouseEvent) => {
+      if (contextMenuRef.current && !contextMenuRef.current.contains(e.target as Node)) {
+        setContextMenu(null);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [contextMenu]);
 
   const openUrl = (url: string) => {
     shellOpen(url).catch(() => window.open(url, "_blank"));
@@ -113,6 +128,10 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threa
                 if (onSelectThread) onSelectThread(thread.id);
                 onNavigate("thread");
               }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setContextMenu({ threadId: thread.id, x: e.clientX, y: e.clientY });
+              }}
             >
               <span className="truncate">{thread.title}</span>
             </button>
@@ -123,6 +142,55 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threa
             </p>
           )}
         </div>
+
+        {/* Thread context menu */}
+        {contextMenu && (
+          <div
+            ref={contextMenuRef}
+            style={{
+              position: "fixed",
+              left: contextMenu.x,
+              top: contextMenu.y,
+              zIndex: 300,
+              minWidth: 160,
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-lg)",
+              boxShadow: "var(--shadow-lg)",
+              padding: "4px 0",
+              animation: "scaleIn 100ms ease-out both",
+            }}
+          >
+            <button
+              onClick={() => {
+                if (onDeleteThread) onDeleteThread(contextMenu.threadId);
+                setContextMenu(null);
+              }}
+              style={{
+                width: "100%",
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "8px 14px",
+                fontSize: "var(--size-sm)",
+                color: "var(--status-error)",
+                background: "transparent",
+                border: "none",
+                cursor: "pointer",
+                textAlign: "left",
+                transition: "background var(--transition-fast)",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+              </svg>
+              Delete chat
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Bottom */}

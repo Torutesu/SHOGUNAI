@@ -44,7 +44,11 @@ function MeetingNotesPage() {
   const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
   const [_setupStep, setSetupStep] = useState(2);
+  const [liveTranscript, setLiveTranscript] = useState("");
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   const formatDuration = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -59,15 +63,64 @@ function MeetingNotesPage() {
 
   const startRecording = async () => {
     setError(null);
+    setLiveTranscript("");
+
+    // Request microphone access
+    let stream: MediaStream;
     try {
-      await invoke("start_meeting_recording");
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      // Show error but still enter recording mode (recording is stubbed)
-      if (msg.includes("microphone") || msg.includes("permission")) {
-        setError(t("meetings.mic_required" as any) || "Microphone access required. Check System Preferences > Privacy > Microphone.");
-      }
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setError("Microphone access denied. Please allow microphone access in System Preferences.");
+      return;
     }
+
+    // Start MediaRecorder for audio capture
+    try {
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunksRef.current.push(e.data);
+      };
+      recorder.start(1000); // Collect data every second
+      mediaRecorderRef.current = recorder;
+    } catch {
+      // MediaRecorder not available — continue without audio recording
+    }
+
+    // Start Speech Recognition for live transcription
+    try {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        const recognition = new SpeechRecognition();
+        recognition.lang = "ja-JP"; // Auto-detect would be ideal, default to Japanese
+        recognition.continuous = true;
+        recognition.interimResults = true;
+
+        let finalTranscript = "";
+        recognition.onresult = (event: any) => {
+          let interim = "";
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const text = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += text + "\n";
+            } else {
+              interim = text;
+            }
+          }
+          setLiveTranscript(finalTranscript + (interim ? `[...${interim}]` : ""));
+        };
+        recognition.onerror = () => { /* Continue without transcription */ };
+        recognition.onend = () => {
+          // Restart if still recording (recognition auto-stops after silence)
+          if (mediaRecorderRef.current?.state === "recording") {
+            try { recognition.start(); } catch { /* ignore */ }
+          }
+        };
+        recognition.start();
+        recognitionRef.current = recognition;
+      }
+    } catch { /* Speech Recognition not available */ }
+
     setRecording(true);
     setRecordingTime(0);
     setNoteContent("");
@@ -83,51 +136,111 @@ function MeetingNotesPage() {
     if (timerRef.current) clearInterval(timerRef.current);
     setProcessing(true);
 
-    try {
-      const result = await invoke<{ transcript: string; summary: string }>(
-        "stop_meeting_recording"
-      );
-      const newNote: MeetingNote = {
-        id: Date.now(),
-        title: `Meeting -- ${new Date().toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}`,
-        transcript: result.transcript,
-        summary: result.summary,
-        noteContent,
-        duration: formatDuration(recordingTime),
-        created_at: new Date().toISOString(),
-        actionItems: [
-          "Review project timeline",
-          "Send follow-up to stakeholders",
-          "Update task board",
-        ],
-      };
-      setNotes((prev) => [newNote, ...prev]);
-      setSelectedNote(newNote);
-    } catch {
-      const newNote: MeetingNote = {
-        id: Date.now(),
-        title: `Meeting -- ${new Date().toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}`,
-        transcript:
-          "(Transcription will be available once Whisper integration is complete)",
-        summary: "(Summary will be generated from the transcript)",
-        noteContent,
-        duration: formatDuration(recordingTime),
-        created_at: new Date().toISOString(),
-        actionItems: [],
-      };
-      setNotes((prev) => [newNote, ...prev]);
-      setSelectedNote(newNote);
-    } finally {
-      setProcessing(false);
-      setView("detail");
+    // Stop speech recognition
+    if (recognitionRef.current) {
+      try { recognitionRef.current.stop(); } catch { /* ignore */ }
+      recognitionRef.current = null;
     }
+
+    // Stop media recorder and release mic
+    if (mediaRecorderRef.current) {
+      try {
+        mediaRecorderRef.current.stop();
+        mediaRecorderRef.current.stream.getTracks().forEach((t) => t.stop());
+      } catch { /* ignore */ }
+      mediaRecorderRef.current = null;
+    }
+
+    const transcript = liveTranscript.replace(/\[\.\.\..*?\]/g, "").trim() || "(No speech detected during recording)";
+
+    // Try to generate AI summary from transcript
+    let summary = "Meeting summary will be generated when an API key is configured.";
+    let actionItems: string[] = [];
+
+    try {
+      // Load API key from localStorage
+      let apiKey = "";
+      let provider = "";
+      for (const p of ["anthropic", "openai", "google"]) {
+        const k = localStorage.getItem(`shogun_apikey_${p}`);
+        if (k) { apiKey = k; provider = p; break; }
+      }
+
+      if (apiKey && transcript.length > 20) {
+        const prompt = `Based on this meeting transcript, provide:
+1. A brief summary (2-3 sentences)
+2. A list of action items
+
+Transcript:
+${transcript.slice(0, 3000)}
+
+Respond in the same language as the transcript. No markdown, no emoji, plain text only.`;
+
+        if (provider === "google") {
+          const resp = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: [{ text: prompt }] }],
+                generationConfig: { maxOutputTokens: 1024 },
+              }),
+            }
+          );
+          if (resp.ok) {
+            const data = await resp.json();
+            const text = (data as any)?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+            if (text) {
+              const parts = text.split(/action items?:?/i);
+              summary = (parts[0] || "").replace(/summary:?/i, "").trim();
+              if (parts[1]) {
+                actionItems = parts[1].split("\n").map((l: string) => l.replace(/^[-\d.)\s]+/, "").trim()).filter((l: string) => l.length > 3);
+              }
+            }
+          }
+        } else if (provider === "anthropic") {
+          const resp = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+            body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1024, messages: [{ role: "user", content: prompt }] }),
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            const text = (data as any)?.content?.[0]?.text || "";
+            if (text) {
+              const parts = text.split(/action items?:?/i);
+              summary = (parts[0] || "").replace(/summary:?/i, "").trim();
+              if (parts[1]) {
+                actionItems = parts[1].split("\n").map((l: string) => l.replace(/^[-\d.)\s]+/, "").trim()).filter((l: string) => l.length > 3);
+              }
+            }
+          }
+        }
+      }
+    } catch { /* AI summary failed, use defaults */ }
+
+    const newNote: MeetingNote = {
+      id: Date.now(),
+      title: `Meeting -- ${new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`,
+      transcript,
+      summary,
+      noteContent,
+      duration: formatDuration(recordingTime),
+      created_at: new Date().toISOString(),
+      actionItems: actionItems.length > 0 ? actionItems : undefined,
+    };
+    setNotes((prev) => [newNote, ...prev]);
+    setSelectedNote(newNote);
+    setProcessing(false);
+    setView("detail");
+    setLiveTranscript("");
+
+    // Also try to save via Tauri backend
+    invoke("stop_meeting_recording").catch(() => {});
   };
+
+  // Old catch/finally removed
 
   const openDetail = (note: MeetingNote) => {
     setSelectedNote(note);
@@ -425,15 +538,9 @@ function MeetingNotesPage() {
                 </p>
               )}
               {activeTab === "transcript" && (
-                <p
-                  style={{
-                    fontSize: "var(--size-sm)",
-                    color: "var(--text-disabled)",
-                    lineHeight: 1.6,
-                  }}
-                >
-                  {t("meetings.recording")}
-                </p>
+                <div style={{ fontSize: "var(--size-sm)", color: liveTranscript ? "var(--text-primary)" : "var(--text-disabled)", lineHeight: 1.8, whiteSpace: "pre-wrap" }}>
+                  {liveTranscript || "Listening... Speak to see live transcription here."}
+                </div>
               )}
             </div>
 

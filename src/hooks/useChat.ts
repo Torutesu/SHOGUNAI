@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import Anthropic from "@anthropic-ai/sdk";
-import OpenAI from "openai";
+import { providers, defaultModels, streamSSE, deepResearch } from "./useStream";
 
 // ── Types ──
 
@@ -19,8 +18,7 @@ interface UseChatOptions {
   messages: Message[];
   onMessagesChange: (messages: Message[]) => void;
   onTitleChange?: (title: string) => void;
-  deepResearch?: boolean;
-  tavilyApiKey?: string;
+  deepResearchEnabled?: boolean;
 }
 
 interface UseChatReturn {
@@ -37,28 +35,11 @@ interface UseChatReturn {
 
 // ── System prompt builder ──
 
-function buildSystemPrompt(context: string, deepResearch: boolean): string {
-  const deepResearchBlock = deepResearch
-    ? `\n[Deep Research Mode]
-This is a thorough research request. Your response should be significantly longer and more detailed than a normal answer.
-
-What makes this different from a normal response:
-- Write 800-2000 words minimum. Cover the topic exhaustively.
-- Include background context, current state, and future implications.
-- If web search results are provided below, weave that information into your analysis naturally.
-- Break your response into clear sections using plain text section titles (no # symbols).
-- Provide specific data points, comparisons, and analysis.
-- End with actionable recommendations numbered 1, 2, 3.
-- Cross-reference what you know from the user's screen activity with any external information.
-
-This should feel like reading a well-researched briefing document, not a chat reply.
-\n`
-    : "";
-
+function buildSystemPrompt(context: string): string {
   return `You are SHOGUNAI, a work assistant with screen context access. Act as a knowledgeable colleague.
 
 Rules: No # ## headings. No ** bold. No emoji. Plain text only. Use - for lists. Match user's language. Never mention AI, timestamps, or technical details. Be direct and actionable.
-${deepResearchBlock}
+
 Context:
 ${context}`;
 }
@@ -83,81 +64,15 @@ function generateTitle(text: string): string {
   return trimmed.slice(0, 47) + "...";
 }
 
-// ── Tavily search ──
-
-async function tavilySearch(query: string, apiKey: string): Promise<string> {
-  try {
-    const resp = await fetch("https://api.tavily.com/search", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        api_key: apiKey,
-        query,
-        search_depth: "advanced",
-        max_results: 5,
-        include_answer: true,
-      }),
-    });
-
-    if (!resp.ok) return "";
-
-    const data = await resp.json();
-    let result = "";
-
-    if (data.answer) {
-      result += `Summary: ${data.answer}\n\n`;
-    }
-
-    if (data.results?.length) {
-      result += "Sources:\n";
-      for (const r of data.results) {
-        result += `- ${r.title}: ${r.content?.slice(0, 300)}\n  (${r.url})\n`;
-      }
-    }
-
-    return result;
-  } catch {
-    return "";
-  }
-}
-
-// ── DuckDuckGo fallback ──
-
-async function duckDuckGoSearch(query: string): Promise<string> {
-  try {
-    const resp = await fetch(
-      `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`
-    ).catch(() => null);
-
-    if (!resp?.ok) return "";
-
-    const data = await resp.json();
-    let result = "";
-    if (data.Abstract) {
-      result += `${data.Heading}: ${data.Abstract}\n(Source: ${data.AbstractSource})\n\n`;
-    }
-    if (data.RelatedTopics?.length) {
-      result += "Related information:\n";
-      for (const topic of data.RelatedTopics.slice(0, 5)) {
-        if (topic.Text) result += `- ${topic.Text}\n`;
-      }
-    }
-    return result;
-  } catch {
-    return "";
-  }
-}
-
-// ── Context builder ──
+// ── Context builder (screen captures only) ──
 
 async function getContext(
   userMessage: string | undefined,
-  deepResearch: boolean,
-  tavilyApiKey?: string,
+  deepResearchEnabled: boolean,
 ): Promise<string> {
   try {
-    const limit = deepResearch ? 20 : 10;
-    const contentLen = deepResearch ? 300 : 150;
+    const limit = deepResearchEnabled ? 20 : 10;
+    const contentLen = deepResearchEnabled ? 300 : 150;
 
     let captures: Array<{
       app_name: string;
@@ -202,174 +117,29 @@ async function getContext(
       return true;
     });
 
-    let result = unique
+    return unique
       .map((c) => `${c.app_name} - ${c.window_title}: ${c.content.slice(0, contentLen)}`)
       .join("\n\n");
-
-    // Deep Research: web search
-    if (deepResearch && userMessage) {
-      let webResults = "";
-      if (tavilyApiKey) {
-        webResults = await tavilySearch(userMessage, tavilyApiKey);
-      } else {
-        webResults = await duckDuckGoSearch(userMessage);
-      }
-      if (webResults) {
-        result += "\n\nAdditional information:\n" + webResults;
-      }
-    }
-
-    return result;
   } catch {
     return "";
   }
 }
 
-// ── Streaming: Anthropic SDK ──
+// ── Load a specific provider's API key ──
 
-async function streamAnthropic(
-  apiKey: string,
-  systemPrompt: string,
-  history: Message[],
-  userMessage: string,
-  maxTokens: number,
-  onChunk: (full: string) => void,
-  signal: AbortSignal,
-): Promise<string> {
-  const client = new Anthropic({
-    apiKey,
-    dangerouslyAllowBrowser: true,
-  });
-
-  const stream = client.messages.stream(
-    {
-      model: "claude-sonnet-4-20250514",
-      max_tokens: maxTokens,
-      system: systemPrompt,
-      messages: [
-        ...history.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
-        { role: "user" as const, content: userMessage },
-      ],
-    },
-    { signal },
-  );
-
-  let full = "";
-  for await (const event of stream) {
-    if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-      full += event.delta.text;
-      onChunk(full);
-    }
+async function loadProviderKey(
+  provider: string,
+): Promise<string | null> {
+  try {
+    const settings = await invoke<{
+      api_keys: Array<{ provider: string; key: string; enabled: boolean }>;
+    }>("get_settings");
+    const k = settings.api_keys.find((x) => x.provider === provider && x.key);
+    if (k) return k.key;
+  } catch {
+    /* fallback below */
   }
-  return full;
-}
-
-// ── Streaming: OpenAI SDK ──
-
-async function streamOpenAI(
-  apiKey: string,
-  systemPrompt: string,
-  history: Message[],
-  userMessage: string,
-  maxTokens: number,
-  onChunk: (full: string) => void,
-  signal: AbortSignal,
-): Promise<string> {
-  const client = new OpenAI({
-    apiKey,
-    dangerouslyAllowBrowser: true,
-  });
-
-  const stream = await client.chat.completions.create(
-    {
-      model: "gpt-4o",
-      max_tokens: maxTokens,
-      stream: true,
-      messages: [
-        { role: "system", content: systemPrompt },
-        ...history.map((m) => ({
-          role: m.role as "user" | "assistant",
-          content: m.content,
-        })),
-        { role: "user", content: userMessage },
-      ],
-    },
-    { signal },
-  );
-
-  let full = "";
-  for await (const chunk of stream) {
-    const delta = chunk.choices?.[0]?.delta?.content;
-    if (delta) {
-      full += delta;
-      onChunk(full);
-    }
-  }
-  return full;
-}
-
-// ── Streaming: Gemini (raw fetch, no SDK) ──
-
-async function streamGemini(
-  apiKey: string,
-  systemPrompt: string,
-  history: Message[],
-  userMessage: string,
-  maxTokens: number,
-  deepResearch: boolean,
-  onChunk: (full: string) => void,
-  signal: AbortSignal,
-): Promise<string> {
-  const geminiContents = [];
-  for (const m of history) {
-    geminiContents.push({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
-    });
-  }
-  geminiContents.push({ role: "user", parts: [{ text: userMessage }] });
-
-  const requestBody: Record<string, unknown> = {
-    contents: geminiContents,
-    generationConfig: { maxOutputTokens: maxTokens },
-  };
-  if (systemPrompt) {
-    requestBody.systemInstruction = { parts: [{ text: systemPrompt }] };
-  }
-  if (deepResearch) {
-    requestBody.tools = [{ googleSearch: {} }];
-  }
-
-  const resp = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(requestBody),
-      signal,
-    },
-  );
-
-  if (!resp.ok) {
-    const errText = await resp.text().catch(() => "");
-    let errMsg = `Gemini API error: ${resp.status}`;
-    try {
-      const errJson = JSON.parse(errText);
-      errMsg = errJson?.error?.message || errMsg;
-    } catch {
-      /* use default */
-    }
-    throw new Error(errMsg);
-  }
-
-  const data = await resp.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) {
-    const blockReason = data?.candidates?.[0]?.finishReason;
-    throw new Error(`Gemini returned no text. Finish reason: ${blockReason || "unknown"}`);
-  }
-  onChunk(text);
-  return text;
+  return localStorage.getItem(`shogun_apikey_${provider}`);
 }
 
 // ── Hook ──
@@ -378,8 +148,7 @@ export function useChat({
   messages,
   onMessagesChange,
   onTitleChange,
-  deepResearch = false,
-  tavilyApiKey,
+  deepResearchEnabled = false,
 }: UseChatOptions): UseChatReturn {
   const [inputValue, setInputValue] = useState("");
   const [loading, setLoading] = useState(false);
@@ -389,7 +158,7 @@ export function useChat({
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  // Load API keys
+  // Load API keys — priority: preferred > anthropic > openai > google
   const loadApiKey = useCallback(() => {
     const preferredProvider = localStorage.getItem("shogun_preferred_provider");
     const providerPriority = preferredProvider
@@ -444,11 +213,6 @@ export function useChat({
       if (!text.trim() || loading) return;
       setError(null);
 
-      if (!chatSettings) {
-        setError("No API key configured. Go to Settings to add your key.");
-        return;
-      }
-
       const userMsg: Message = { role: "user", content: text };
       const newMessages = [...messages, userMsg];
       onMessagesChange(newMessages);
@@ -465,51 +229,58 @@ export function useChat({
       abortRef.current = abortController;
 
       try {
-        const context = await getContext(text, deepResearch, tavilyApiKey);
-        const systemPrompt = buildSystemPrompt(context, deepResearch);
-        const maxTokens = deepResearch ? 4096 : 2048;
+        const context = await getContext(text, deepResearchEnabled);
 
-        const onChunk = (full: string) => {
+        let full = "";
+        const onChunk = (delta: string) => {
+          full += delta;
           setStreamingContent(full);
           streamingRef.current = full;
         };
 
-        let rawResponse: string;
+        if (deepResearchEnabled) {
+          // Deep Research: always uses Gemini with Google Search Grounding
+          const geminiKey = await loadProviderKey("google");
+          if (!geminiKey) {
+            throw new Error("Deep ResearchにはGemini APIキーが必要です。Settingsで設定してください。");
+          }
 
-        if (chatSettings.provider === "anthropic") {
-          rawResponse = await streamAnthropic(
-            chatSettings.apiKey,
-            systemPrompt,
-            messages,
+          const stream = deepResearch(
             text,
-            maxTokens,
-            onChunk,
+            messages,
+            context,
+            geminiKey,
             abortController.signal,
           );
-        } else if (chatSettings.provider === "google") {
-          rawResponse = await streamGemini(
-            chatSettings.apiKey,
-            systemPrompt,
-            messages,
-            text,
-            maxTokens,
-            deepResearch,
-            onChunk,
-            abortController.signal,
-          );
+          for await (const delta of stream) {
+            onChunk(delta);
+          }
         } else {
-          rawResponse = await streamOpenAI(
-            chatSettings.apiKey,
+          // Normal chat: use configured provider
+          if (!chatSettings) {
+            throw new Error("No API key configured. Go to Settings to add your key.");
+          }
+
+          const provider = providers[chatSettings.provider];
+          const model = defaultModels[chatSettings.provider];
+          const systemPrompt = buildSystemPrompt(context);
+          const maxTokens = 2048;
+
+          const stream = streamSSE(
+            provider,
             systemPrompt,
-            messages,
-            text,
+            newMessages,
+            chatSettings.apiKey,
+            model,
             maxTokens,
-            onChunk,
             abortController.signal,
           );
+          for await (const delta of stream) {
+            onChunk(delta);
+          }
         }
 
-        const response = cleanResponse(rawResponse);
+        const response = cleanResponse(full);
         onMessagesChange([...newMessages, { role: "assistant", content: response }]);
         setStreamingContent("");
       } catch (e) {
@@ -530,7 +301,7 @@ export function useChat({
         abortRef.current = null;
       }
     },
-    [chatSettings, messages, onMessagesChange, onTitleChange, loading, deepResearch, tavilyApiKey],
+    [chatSettings, messages, onMessagesChange, onTitleChange, loading, deepResearchEnabled],
   );
 
   const stop = useCallback(() => {

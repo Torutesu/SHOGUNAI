@@ -67,14 +67,14 @@ const CopyIcon = () => (
   </svg>
 );
 
-const ThumbUpIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+const ThumbUpIcon = ({ filled }: { filled?: boolean }) => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
   </svg>
 );
 
-const ThumbDownIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+const ThumbDownIcon = ({ filled }: { filled?: boolean }) => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17" />
   </svg>
 );
@@ -233,6 +233,55 @@ const ShieldIcon = () => (
     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
   </svg>
 );
+
+// ── Check icon (for copy feedback) ──
+
+const CheckIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--status-active)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+);
+
+// ── Message action buttons with feedback ──
+
+function MessageActions({ content, onCopy }: { content: string; onCopy: (content: string) => Promise<boolean> }) {
+  const [copied, setCopied] = useState(false);
+  const [vote, setVote] = useState<"up" | "down" | null>(null);
+
+  const handleCopy = async () => {
+    const ok = await onCopy(content);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    }
+  };
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 6 }}>
+      <ToolbarIconButton
+        title={copied ? "Copied!" : "Copy"}
+        onClick={handleCopy}
+        style={copied ? { color: "var(--status-active)" } : undefined}
+      >
+        {copied ? <CheckIcon /> : <CopyIcon />}
+      </ToolbarIconButton>
+      <ToolbarIconButton
+        title="Good response"
+        onClick={() => setVote((v) => (v === "up" ? null : "up"))}
+        style={vote === "up" ? { color: "var(--gold)" } : undefined}
+      >
+        <ThumbUpIcon filled={vote === "up"} />
+      </ToolbarIconButton>
+      <ToolbarIconButton
+        title="Bad response"
+        onClick={() => setVote((v) => (v === "down" ? null : "down"))}
+        style={vote === "down" ? { color: "var(--status-error)" } : undefined}
+      >
+        <ThumbDownIcon filled={vote === "down"} />
+      </ToolbarIconButton>
+    </div>
+  );
+}
 
 // ── Modal backdrop ──
 
@@ -576,20 +625,6 @@ export default function HomePage({
   const [inputFocused, setInputFocused] = useState(false);
   const [deepResearch, setDeepResearch] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
-  const [tavilyApiKey, setTavilyApiKey] = useState<string | undefined>();
-
-  // Load Tavily API key
-  useEffect(() => {
-    invoke<{ api_keys: Array<{ provider: string; key: string; enabled: boolean }> }>("get_settings")
-      .then((settings) => {
-        const tavily = settings.api_keys.find((k) => k.provider === "tavily" && k.key);
-        if (tavily) setTavilyApiKey(tavily.key);
-      })
-      .catch(() => {
-        const lsKey = localStorage.getItem("shogun_apikey_tavily");
-        if (lsKey) setTavilyApiKey(lsKey);
-      });
-  }, []);
 
   const {
     inputValue,
@@ -605,8 +640,7 @@ export default function HomePage({
     messages,
     onMessagesChange,
     onTitleChange,
-    deepResearch,
-    tavilyApiKey,
+    deepResearchEnabled: deepResearch,
   });
 
   // Image generation modal state
@@ -824,8 +858,8 @@ export default function HomePage({
     }
   };
 
-  const handleCopyMessage = (content: string) => {
-    navigator.clipboard.writeText(content).catch(() => {});
+  const handleCopyMessage = (content: string): Promise<boolean> => {
+    return navigator.clipboard.writeText(content).then(() => true).catch(() => false);
   };
 
   const exportAsMarkdown = () => {
@@ -1522,27 +1556,7 @@ export default function HomePage({
                     {msg.content}
                   </div>
                   {/* Action icons for assistant messages */}
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 4,
-                      marginTop: 6,
-                    }}
-                  >
-                    <ToolbarIconButton
-                      title="Copy"
-                      onClick={() => handleCopyMessage(msg.content)}
-                    >
-                      <CopyIcon />
-                    </ToolbarIconButton>
-                    <ToolbarIconButton title="Good response">
-                      <ThumbUpIcon />
-                    </ToolbarIconButton>
-                    <ToolbarIconButton title="Bad response">
-                      <ThumbDownIcon />
-                    </ToolbarIconButton>
-                  </div>
+                  <MessageActions content={msg.content} onCopy={handleCopyMessage} />
                 </div>
               )}
             </div>

@@ -691,7 +691,7 @@ function SettingsPage({
         {[
           { id: "anthropic", name: "Anthropic (Claude)", placeholder: "sk-ant-..." },
           { id: "openai", name: "OpenAI (GPT / DALL-E)", placeholder: "sk-..." },
-          { id: "google", name: "Google (Gemini)", placeholder: "AI..." },
+          { id: "google", name: "Google (Gemini)", placeholder: "AI...", hint: "Deep Research機能に必要" },
         ].map((provider) => {
           const existing = settings?.api_keys?.find((k) => k.provider === provider.id);
           return (
@@ -699,6 +699,9 @@ function SettingsPage({
               <label style={{ fontSize: "var(--size-xs)", fontWeight: 500, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>
                 {provider.name}
                 {existing && <span style={{ color: "var(--status-active)", marginLeft: 8 }}>✓ Connected</span>}
+                {"hint" in provider && provider.hint && (
+                  <span style={{ color: "var(--text-disabled)", marginLeft: 8, fontWeight: 400 }}>{provider.hint}</span>
+                )}
               </label>
               <input
                 type="password"
