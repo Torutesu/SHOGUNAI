@@ -1,46 +1,147 @@
 @import "tailwindcss";
-@import url("https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
+
+/* ── Design System: テキストD ── */
 
 :root {
-  --bg-primary: #080808;
-  --bg-secondary: #111111;
-  --bg-tertiary: #1a1a1a;
-  --accent: #c8a96e;
-  --accent-hover: #d4b87a;
-  --text-primary: #e5e5e5;
-  --text-secondary: #888888;
-  --border: #2a2a2a;
+  /* Backgrounds */
+  --bg-base:        #0A0A0A;
+  --bg-surface:     #111111;
+  --bg-surface-alt: #1A1A1A;
+  --bg-input:       #161616;
+
+  /* Borders */
+  --border:         #2A2A2A;
+  --border-subtle:  #1F1F1F;
+
+  /* Gold accent */
+  --gold:           #C9A84C;
+  --gold-light:     #E2C97E;
+  --gold-dim:       #7A6330;
+  --gold-glow:      rgba(201, 168, 76, 0.12);
+
+  /* Text */
+  --text-primary:   #F0EDE8;
+  --text-secondary: #8A8580;
+  --text-disabled:  #3D3B38;
+  --text-gold:      #C9A84C;
+
+  /* Status */
+  --status-active:  #3DAA6E;
+  --status-warn:    #C4873A;
+  --status-error:   #B84455;
+  --status-info:    #3A6EA8;
+
+  /* Radius */
+  --radius-sm:   4px;
+  --radius-md:   8px;
+  --radius-lg:   14px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-sm:   0 1px 3px rgba(0, 0, 0, 0.6);
+  --shadow-md:   0 4px 16px rgba(0, 0, 0, 0.7);
+  --shadow-lg:   0 12px 40px rgba(0, 0, 0, 0.8);
+  --shadow-glow: 0 0 24px var(--gold-glow);
+
+  /* Typography */
+  --font-sans:  "Inter", "Noto Sans JP", -apple-system, sans-serif;
+  --font-mono:  "JetBrains Mono", monospace;
+
+  --size-xs:   11px;
+  --size-sm:   13px;
+  --size-base: 15px;
+  --size-md:   17px;
+  --size-lg:   21px;
+  --size-xl:   28px;
+  --size-2xl:  36px;
+
+  /* Spacing */
+  --space-xs:  4px;
+  --space-sm:  8px;
+  --space-md:  16px;
+  --space-lg:  24px;
+  --space-xl:  40px;
+  --space-2xl: 64px;
+
+  /* Transitions */
+  --transition-fast:   150ms ease-out;
+  --transition-normal: 200ms ease-out;
+  --transition-slow:   300ms ease-out;
 }
 
-* {
+/* ── Reset ── */
+*, *::before, *::after {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  border-radius: 0 !important;
 }
 
-html,
-body,
-#root {
+/* ── Base ── */
+html, body, #root {
   height: 100%;
-  background-color: var(--bg-primary);
+  background-color: var(--bg-base);
   color: var(--text-primary);
-  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
+  font-size: var(--size-base);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
+/* ── Selection ── */
 ::selection {
-  background-color: var(--accent);
-  color: var(--bg-primary);
+  background-color: var(--gold);
+  color: var(--bg-base);
 }
 
+/* ── Scrollbar ── */
 ::-webkit-scrollbar {
   width: 6px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
   background: var(--border);
+  border-radius: var(--radius-full);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-disabled);
+}
+
+/* ── Animations ── */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.4; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(16px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes scaleIn {
+  from { transform: scale(0.96); opacity: 0; }
+  to   { transform: scale(1);    opacity: 1; }
+}
+
+.animate-pulse    { animation: pulse 1.2s ease-in-out infinite; }
+.animate-slideUp  { animation: slideUp var(--transition-normal) both; }
+.animate-fadeIn   { animation: fadeIn var(--transition-normal) both; }
+.animate-scaleIn  { animation: scaleIn var(--transition-fast) both; }
+
+/* ── Tauri drag region ── */
+[data-tauri-drag-region] {
+  -webkit-app-region: drag;
+}
+[data-tauri-drag-region] button,
+[data-tauri-drag-region] input,
+[data-tauri-drag-region] a {
+  -webkit-app-region: no-drag;
 }

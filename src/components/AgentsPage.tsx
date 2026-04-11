@@ -34,15 +34,32 @@ const SCHEDULE_PRESETS = [
   { label: "Custom", value: "custom" },
 ];
 
+interface PresetAgent {
+  id: string;
+  nameKey: string;
+  descKey: string;
+  triggerKey: string;
+  icon: string;
+  pro?: boolean;
+}
+
+const PRESET_AGENTS: PresetAgent[] = [
+  { id: "meeting-closer", nameKey: "agents.meeting_closer", descKey: "agents.meeting_closer_desc", triggerKey: "agents.trigger_meeting", icon: "M" },
+  { id: "email-drafter", nameKey: "agents.email_drafter", descKey: "agents.email_drafter_desc", triggerKey: "agents.trigger_email", icon: "E" },
+  { id: "daily-briefer", nameKey: "agents.daily_briefer", descKey: "agents.daily_briefer_desc", triggerKey: "agents.trigger_morning", icon: "D" },
+  { id: "task-extractor", nameKey: "agents.task_extractor", descKey: "agents.task_extractor_desc", triggerKey: "agents.trigger_realtime", icon: "T" },
+  { id: "pipe-builder", nameKey: "agents.pipe_builder", descKey: "agents.pipe_builder_desc", triggerKey: "agents.trigger_manual", icon: "P", pro: true },
+];
+
 function AgentsPage({ onBack }: { onBack: () => void }) {
   const { t } = useI18n();
   const [agents, setAgents] = useState<Agent[]>([]);
   const [editing, setEditing] = useState<Partial<Agent> | null>(null);
-  const [runs, setRuns] = useState<AgentRun[]>([]);
-  const [tab, setTab] = useState<"list" | "create" | "activity">("list");
+  const [_runs, setRuns] = useState<AgentRun[]>([]);
   const [isCustomSchedule, setIsCustomSchedule] = useState(false);
   const [loadingAction, setLoadingAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [enabledPresets, setEnabledPresets] = useState<Set<string>>(new Set());
 
   const getApiUrl = (): string => {
     return import.meta.env.VITE_API_URL || "";
@@ -61,11 +78,6 @@ function AgentsPage({ onBack }: { onBack: () => void }) {
         throw new Error("Not authenticated");
       }
 
-      // Get token from auth manager via a dedicated command
-      // For now, use the api_url as indicator and get token from keychain
-      const settings = await invoke<{ api_keys: Array<{ provider: string; key: string }> }>("get_settings");
-      // The actual auth token comes from the auth state
-      // We need to get it from the Tauri auth system
       const result = await invoke<string>("get_access_token").catch(() => "");
       return result;
     } catch {
@@ -151,7 +163,6 @@ function AgentsPage({ onBack }: { onBack: () => void }) {
       }
 
       setEditing(null);
-      setTab("list");
       setIsCustomSchedule(false);
       loadAgents();
     } catch (e) {
@@ -197,334 +208,633 @@ function AgentsPage({ onBack }: { onBack: () => void }) {
     }
   };
 
-  const statusColor = (s: string) => {
-    if (s === "completed") return "#4CAF50";
-    if (s === "running") return "var(--accent)";
-    if (s === "failed") return "#ff4444";
-    return "var(--text-secondary)";
+  const togglePreset = (presetId: string) => {
+    setEnabledPresets((prev) => {
+      const next = new Set(prev);
+      if (next.has(presetId)) {
+        next.delete(presetId);
+      } else {
+        next.add(presetId);
+      }
+      return next;
+    });
   };
 
+  // Running agents (from API)
+  const runningAgents = agents.filter((a) => a.enabled);
+
+  // ── Edit / Create form ──
+  if (editing) {
+    return (
+      <div className="flex h-full flex-col" style={{ background: "var(--bg-base)" }}>
+        {/* Header */}
+        <header
+          className="flex items-center justify-between px-6 py-5 border-b"
+          style={{ borderColor: "var(--border)" }}
+        >
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => {
+                setEditing(null);
+                setIsCustomSchedule(false);
+                setError(null);
+              }}
+              className="transition-opacity hover:opacity-70"
+              style={{ color: "var(--text-secondary)", fontSize: "var(--size-sm)" }}
+            >
+              {t("common.back")}
+            </button>
+            <h1 style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)" }}>
+              {editing.id ? t("agents.update_btn") : t("agents.create_btn")}
+            </h1>
+          </div>
+        </header>
+
+        {error && (
+          <div
+            className="flex items-center justify-between px-6 py-2"
+            style={{ background: "rgba(184,68,85,0.1)", color: "var(--status-error)", fontSize: "var(--size-xs)" }}
+          >
+            <span>{error}</span>
+            <button onClick={() => setError(null)} className="ml-2 hover:opacity-70">x</button>
+          </div>
+        )}
+
+        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+          {/* Name */}
+          <input
+            placeholder={t("agents.name_placeholder")}
+            value={editing.name || ""}
+            onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+            className="w-full px-4 py-3 outline-none transition-all"
+            style={{
+              fontSize: "var(--size-sm)",
+              color: "var(--text-primary)",
+              background: "var(--bg-input)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-md)",
+            }}
+          />
+
+          {/* Description */}
+          <input
+            placeholder={t("agents.desc_placeholder")}
+            value={editing.description || ""}
+            onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+            className="w-full px-4 py-3 outline-none transition-all"
+            style={{
+              fontSize: "var(--size-sm)",
+              color: "var(--text-primary)",
+              background: "var(--bg-input)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-md)",
+            }}
+          />
+
+          {/* Instructions */}
+          <textarea
+            placeholder={t("agents.instructions_placeholder")}
+            value={editing.instructions || ""}
+            onChange={(e) => setEditing({ ...editing, instructions: e.target.value })}
+            rows={6}
+            className="w-full px-4 py-3 outline-none resize-none transition-all"
+            style={{
+              fontSize: "var(--size-sm)",
+              color: "var(--text-primary)",
+              background: "var(--bg-input)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-md)",
+            }}
+          />
+
+          {/* Schedule */}
+          <div>
+            <label
+              className="mb-2 block"
+              style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}
+            >
+              {t("agents.schedule")}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {SCHEDULE_PRESETS.map((p) => {
+                const isSelected = p.value === "custom"
+                  ? isCustomSchedule
+                  : editing.schedule === p.value;
+                return (
+                  <button
+                    key={p.value}
+                    className="px-3 py-1.5 transition-all"
+                    style={{
+                      fontSize: "var(--size-xs)",
+                      color: isSelected ? "var(--bg-base)" : "var(--text-secondary)",
+                      background: isSelected ? "var(--gold)" : "transparent",
+                      border: `1px solid ${isSelected ? "var(--gold)" : "var(--border)"}`,
+                      borderRadius: "var(--radius-md)",
+                    }}
+                    onClick={() => {
+                      if (p.value === "custom") {
+                        setIsCustomSchedule(true);
+                        setEditing({ ...editing, schedule: editing.schedule || "" });
+                      } else {
+                        setIsCustomSchedule(false);
+                        setEditing({ ...editing, schedule: p.value });
+                      }
+                    }}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+            {isCustomSchedule && (
+              <input
+                placeholder={t("agents.cron_placeholder")}
+                value={editing.schedule || ""}
+                onChange={(e) => setEditing({ ...editing, schedule: e.target.value })}
+                className="w-full px-4 py-2 mt-3 outline-none"
+                style={{
+                  fontSize: "var(--size-sm)",
+                  color: "var(--text-primary)",
+                  background: "var(--bg-input)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-md)",
+                }}
+              />
+            )}
+          </div>
+
+          {/* Tools */}
+          <div>
+            <label
+              className="mb-2 block"
+              style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}
+            >
+              {t("agents.tools")}
+            </label>
+            <div className="space-y-2">
+              {AVAILABLE_TOOLS.map((tool) => {
+                const selected = editing.tools?.includes(tool.id);
+                return (
+                  <button
+                    key={tool.id}
+                    className="w-full flex items-center gap-3 p-3 text-left transition-all"
+                    style={{
+                      background: selected ? "var(--bg-surface-alt)" : "var(--bg-surface)",
+                      border: `1px solid ${selected ? "var(--gold-dim)" : "var(--border)"}`,
+                      borderRadius: "var(--radius-md)",
+                    }}
+                    onClick={() => {
+                      const current = editing.tools || [];
+                      setEditing({
+                        ...editing,
+                        tools: selected
+                          ? current.filter((tid) => tid !== tool.id)
+                          : [...current, tool.id],
+                      });
+                    }}
+                  >
+                    <span
+                      className="flex-shrink-0"
+                      style={{
+                        width: 14,
+                        height: 14,
+                        borderRadius: "var(--radius-sm)",
+                        background: selected ? "var(--gold)" : "transparent",
+                        border: `1px solid ${selected ? "var(--gold)" : "var(--border)"}`,
+                      }}
+                    />
+                    <div>
+                      <p style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>
+                        {tool.name}
+                      </p>
+                      <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>
+                        {tool.desc}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-3 pt-2">
+            <button
+              onClick={handleSave}
+              disabled={loadingAction === "save"}
+              className="flex-1 py-3 font-medium tracking-wider disabled:opacity-50 transition-opacity hover:opacity-90"
+              style={{
+                fontSize: "var(--size-sm)",
+                background: "var(--gold)",
+                color: "var(--bg-base)",
+                borderRadius: "var(--radius-md)",
+                border: "none",
+              }}
+            >
+              {loadingAction === "save"
+                ? t("agents.saving")
+                : editing.id
+                  ? t("agents.update_btn")
+                  : t("agents.create_btn")}
+            </button>
+            <button
+              onClick={() => {
+                setEditing(null);
+                setIsCustomSchedule(false);
+                setError(null);
+              }}
+              className="px-6 py-3 transition-opacity hover:opacity-70"
+              style={{
+                fontSize: "var(--size-sm)",
+                color: "var(--text-secondary)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-md)",
+                background: "transparent",
+              }}
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Main list view ──
   return (
-    <div className="flex h-full flex-col" style={{ background: "var(--bg-primary)" }}>
+    <div className="flex h-full flex-col" style={{ background: "var(--bg-base)" }}>
+      {/* Header */}
       <header
-        className="flex items-center gap-3 border-b px-5 py-3"
+        className="flex items-center justify-between px-6 py-5 border-b"
         style={{ borderColor: "var(--border)" }}
       >
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBack}
+            className="transition-opacity hover:opacity-70"
+            style={{ color: "var(--text-secondary)", fontSize: "var(--size-sm)" }}
+          >
+            {t("common.back")}
+          </button>
+          <h1 style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)" }}>
+            {t("agents.title")}
+          </h1>
+        </div>
         <button
-          onClick={onBack}
-          className="text-xs px-2 py-1 hover:opacity-70"
-          style={{ color: "var(--text-secondary)", border: "1px solid var(--border)" }}
+          onClick={() => {
+            setEditing({ tools: [] });
+            setError(null);
+          }}
+          className="px-4 py-2 transition-opacity hover:opacity-80"
+          style={{
+            fontSize: "var(--size-sm)",
+            color: "var(--text-primary)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-md)",
+            background: "transparent",
+          }}
         >
-          {t("common.back")}
+          {t("agents.new_agent")}
         </button>
-        <h1
-          className="text-sm font-bold tracking-[0.3em]"
-          style={{ color: "var(--accent)", fontFamily: "'Bebas Neue', sans-serif" }}
-        >
-          {t("agents.title")}
-        </h1>
       </header>
 
       {/* Error banner */}
       {error && (
         <div
-          className="flex items-center justify-between px-5 py-2 text-xs"
-          style={{ background: "rgba(255,68,68,0.1)", color: "#ff4444" }}
+          className="flex items-center justify-between px-6 py-2"
+          style={{
+            background: "rgba(184,68,85,0.1)",
+            color: "var(--status-error)",
+            fontSize: "var(--size-xs)",
+          }}
         >
           <span>{error}</span>
-          <button onClick={() => setError(null)} className="ml-2 hover:opacity-70">×</button>
+          <button onClick={() => setError(null)} className="ml-2 hover:opacity-70">x</button>
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex border-b" style={{ borderColor: "var(--border)" }}>
-        {(["list", "activity"] as const).map((tabKey) => (
-          <button
-            key={tabKey}
-            className="flex-1 py-2 text-xs font-medium tracking-wider"
-            style={{
-              color: tab === tabKey ? "var(--accent)" : "var(--text-secondary)",
-              borderBottom: tab === tabKey ? "2px solid var(--accent)" : "2px solid transparent",
-            }}
-            onClick={() => setTab(tabKey)}
-          >
-            {tabKey === "list" ? t("agents.my_agents") : t("agents.activity")}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex-1 overflow-y-auto">
-        {tab === "create" || editing ? (
-          <div className="p-5 space-y-4">
-            <input
-              placeholder={t("agents.name_placeholder")}
-              value={editing?.name || ""}
-              onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-              className="w-full bg-transparent px-4 py-3 text-sm outline-none"
-              style={{ color: "var(--text-primary)", border: "1px solid var(--border)" }}
-            />
-            <input
-              placeholder={t("agents.desc_placeholder")}
-              value={editing?.description || ""}
-              onChange={(e) =>
-                setEditing({ ...editing, description: e.target.value })
-              }
-              className="w-full bg-transparent px-4 py-2 text-sm outline-none"
-              style={{ color: "var(--text-primary)", border: "1px solid var(--border)" }}
-            />
-            <textarea
-              placeholder={t("agents.instructions_placeholder")}
-              value={editing?.instructions || ""}
-              onChange={(e) =>
-                setEditing({ ...editing, instructions: e.target.value })
-              }
-              rows={6}
-              className="w-full bg-transparent px-4 py-3 text-sm outline-none resize-none"
-              style={{ color: "var(--text-primary)", border: "1px solid var(--border)" }}
-            />
-
-            {/* Schedule */}
-            <div>
-              <label className="text-xs mb-2 block" style={{ color: "var(--text-secondary)" }}>
-                {t("agents.schedule")}
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {SCHEDULE_PRESETS.map((p) => {
-                  const isSelected = p.value === "custom"
-                    ? isCustomSchedule
-                    : editing?.schedule === p.value;
-                  return (
-                    <button
-                      key={p.value}
-                      className="text-xs px-3 py-1.5"
+      <div className="flex-1 overflow-y-auto px-6 py-5">
+        {/* ── RUNNING section ── */}
+        {runningAgents.length > 0 && (
+          <div className="mb-6">
+            <p
+              className="mb-3"
+              style={{
+                fontSize: "var(--size-xs)",
+                color: "var(--text-disabled)",
+                letterSpacing: "0.08em",
+                fontWeight: 500,
+              }}
+            >
+              {t("agents.running_label")}
+            </p>
+            <div className="space-y-3">
+              {runningAgents.map((agent) => (
+                <div
+                  key={agent.id}
+                  className="flex items-center justify-between animate-fadeIn"
+                  style={{
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--gold-dim)",
+                    borderRadius: "var(--radius-lg)",
+                    padding: "var(--space-md)",
+                  }}
+                >
+                  <div className="flex items-center gap-3">
+                    {/* Gold pulsing dot */}
+                    <span
+                      className="animate-pulse flex-shrink-0"
                       style={{
-                        color: isSelected ? "var(--bg-primary)" : "var(--text-secondary)",
-                        background: isSelected ? "var(--accent)" : "transparent",
-                        border: "1px solid var(--border)",
+                        width: 8,
+                        height: 8,
+                        borderRadius: "var(--radius-full)",
+                        background: "var(--gold)",
+                        boxShadow: "0 0 8px var(--gold-glow)",
                       }}
-                      onClick={() => {
-                        if (p.value === "custom") {
-                          setIsCustomSchedule(true);
-                          setEditing({ ...editing, schedule: editing?.schedule || "" });
-                        } else {
-                          setIsCustomSchedule(false);
-                          setEditing({ ...editing, schedule: p.value });
-                        }
+                    />
+                    <div>
+                      <p style={{ fontSize: "var(--size-sm)", fontWeight: 600, color: "var(--text-primary)" }}>
+                        {agent.name}
+                      </p>
+                      <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>
+                        {agent.schedule || t("agents.running")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleTrigger(agent.id)}
+                      disabled={loadingAction === `trigger-${agent.id}`}
+                      className="px-3 py-1.5 transition-opacity hover:opacity-70 disabled:opacity-50"
+                      style={{
+                        fontSize: "var(--size-xs)",
+                        color: "var(--text-secondary)",
+                        border: "1px solid var(--border)",
+                        borderRadius: "var(--radius-md)",
+                        background: "transparent",
                       }}
                     >
-                      {p.label}
+                      {loadingAction === `trigger-${agent.id}` ? t("agents.running") : t("agents.run_now")}
                     </button>
-                  );
-                })}
-              </div>
-              {isCustomSchedule && (
-                <input
-                  placeholder={t("agents.cron_placeholder")}
-                  value={editing?.schedule || ""}
-                  onChange={(e) => setEditing({ ...editing, schedule: e.target.value })}
-                  className="w-full bg-transparent px-4 py-2 mt-2 text-sm outline-none"
-                  style={{ color: "var(--text-primary)", border: "1px solid var(--border)" }}
-                />
-              )}
-            </div>
-
-            {/* Tools */}
-            <div>
-              <label className="text-xs mb-2 block" style={{ color: "var(--text-secondary)" }}>
-                {t("agents.tools")}
-              </label>
-              <div className="space-y-2">
-                {AVAILABLE_TOOLS.map((tool) => {
-                  const selected = editing?.tools?.includes(tool.id);
-                  return (
                     <button
-                      key={tool.id}
-                      className="w-full flex items-center gap-3 p-3 text-left"
-                      style={{
-                        background: selected ? "var(--bg-secondary)" : "transparent",
-                        border: `1px solid ${selected ? "var(--accent)" : "var(--border)"}`,
-                      }}
                       onClick={() => {
-                        const current = editing?.tools || [];
-                        setEditing({
-                          ...editing,
-                          tools: selected
-                            ? current.filter((tid) => tid !== tool.id)
-                            : [...current, tool.id],
-                        });
+                        setEditing(agent);
+                        setIsCustomSchedule(
+                          !!agent.schedule && !SCHEDULE_PRESETS.some((p) => p.value === agent.schedule)
+                        );
+                      }}
+                      className="px-3 py-1.5 transition-opacity hover:opacity-70"
+                      style={{
+                        fontSize: "var(--size-xs)",
+                        color: "var(--text-secondary)",
+                        border: "1px solid var(--border)",
+                        borderRadius: "var(--radius-md)",
+                        background: "transparent",
+                      }}
+                    >
+                      {t("common.edit")}
+                    </button>
+                    <button
+                      onClick={() => handleDelete(agent.id)}
+                      disabled={loadingAction === `delete-${agent.id}`}
+                      className="px-3 py-1.5 transition-opacity hover:opacity-70 disabled:opacity-50"
+                      style={{
+                        fontSize: "var(--size-xs)",
+                        color: "var(--status-error)",
+                        border: "1px solid var(--status-error)",
+                        borderRadius: "var(--radius-md)",
+                        background: "transparent",
+                      }}
+                    >
+                      {loadingAction === `delete-${agent.id}` ? t("agents.deleting") : t("agents.stop")}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── Non-running custom agents ── */}
+        {agents.filter((a) => !a.enabled).length > 0 && (
+          <div className="mb-6">
+            <p
+              className="mb-3"
+              style={{
+                fontSize: "var(--size-xs)",
+                color: "var(--text-disabled)",
+                letterSpacing: "0.08em",
+                fontWeight: 500,
+              }}
+            >
+              {t("agents.my_agents")}
+            </p>
+            <div className="space-y-3">
+              {agents
+                .filter((a) => !a.enabled)
+                .map((agent) => (
+                  <div
+                    key={agent.id}
+                    className="flex items-center justify-between animate-fadeIn"
+                    style={{
+                      background: "var(--bg-surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-lg)",
+                      padding: "var(--space-md)",
+                    }}
+                  >
+                    <div>
+                      <p style={{ fontSize: "var(--size-sm)", fontWeight: 600, color: "var(--text-primary)" }}>
+                        {agent.name}
+                      </p>
+                      {agent.description && (
+                        <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", marginTop: 2 }}>
+                          {agent.description}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleTrigger(agent.id)}
+                        disabled={loadingAction === `trigger-${agent.id}`}
+                        className="px-3 py-1.5 transition-opacity hover:opacity-70 disabled:opacity-50"
+                        style={{
+                          fontSize: "var(--size-xs)",
+                          color: "var(--bg-base)",
+                          background: "var(--gold)",
+                          borderRadius: "var(--radius-md)",
+                          border: "none",
+                        }}
+                      >
+                        {loadingAction === `trigger-${agent.id}` ? t("agents.running") : t("agents.run_now")}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setEditing(agent);
+                          setIsCustomSchedule(
+                            !!agent.schedule && !SCHEDULE_PRESETS.some((p) => p.value === agent.schedule)
+                          );
+                        }}
+                        className="px-3 py-1.5 transition-opacity hover:opacity-70"
+                        style={{
+                          fontSize: "var(--size-xs)",
+                          color: "var(--text-secondary)",
+                          border: "1px solid var(--border)",
+                          borderRadius: "var(--radius-md)",
+                          background: "transparent",
+                        }}
+                      >
+                        {t("common.edit")}
+                      </button>
+                      <button
+                        onClick={() => handleDelete(agent.id)}
+                        disabled={loadingAction === `delete-${agent.id}`}
+                        className="px-3 py-1.5 transition-opacity hover:opacity-70 disabled:opacity-50"
+                        style={{
+                          fontSize: "var(--size-xs)",
+                          color: "var(--status-error)",
+                          border: "1px solid var(--status-error)",
+                          borderRadius: "var(--radius-md)",
+                          background: "transparent",
+                        }}
+                      >
+                        {loadingAction === `delete-${agent.id}` ? t("agents.deleting") : t("common.delete")}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── Agent Library (2-column grid) ── */}
+        <div>
+          <p
+            className="mb-3"
+            style={{
+              fontSize: "var(--size-xs)",
+              color: "var(--text-disabled)",
+              letterSpacing: "0.08em",
+              fontWeight: 500,
+            }}
+          >
+            {t("agents.library")}
+          </p>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 12,
+            }}
+          >
+            {PRESET_AGENTS.map((preset) => {
+              const isOn = enabledPresets.has(preset.id);
+              return (
+                <div
+                  key={preset.id}
+                  className="flex flex-col justify-between animate-fadeIn"
+                  style={{
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-lg)",
+                    padding: 20,
+                  }}
+                >
+                  <div>
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex items-center gap-3">
+                        {/* Icon */}
+                        <span
+                          className="flex items-center justify-center flex-shrink-0"
+                          style={{
+                            width: 24,
+                            height: 24,
+                            fontSize: "var(--size-xs)",
+                            fontWeight: 600,
+                            color: "var(--gold)",
+                            background: "var(--gold-glow)",
+                            borderRadius: "var(--radius-sm)",
+                          }}
+                        >
+                          {preset.icon}
+                        </span>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p style={{ fontSize: "var(--size-md)", fontWeight: 600, color: "var(--text-primary)" }}>
+                              {t(preset.nameKey as any)}
+                            </p>
+                            {preset.pro && (
+                              <span
+                                style={{
+                                  fontSize: 9,
+                                  fontWeight: 600,
+                                  letterSpacing: "0.06em",
+                                  color: "var(--gold)",
+                                  background: "var(--gold-glow)",
+                                  padding: "1px 6px",
+                                  borderRadius: "var(--radius-sm)",
+                                }}
+                              >
+                                {t("agents.pro")}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <p
+                      className="mb-2"
+                      style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", lineHeight: 1.5 }}
+                    >
+                      {t(preset.descKey as any)}
+                    </p>
+                    <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)" }}>
+                      {t(preset.triggerKey as any)}
+                    </p>
+                  </div>
+
+                  {/* Toggle switch */}
+                  <div className="flex justify-end mt-4">
+                    <button
+                      onClick={() => togglePreset(preset.id)}
+                      className="relative transition-all"
+                      style={{
+                        width: 40,
+                        height: 22,
+                        borderRadius: "var(--radius-full)",
+                        background: isOn ? "var(--gold)" : "var(--bg-surface-alt)",
+                        border: `1px solid ${isOn ? "var(--gold)" : "var(--border)"}`,
+                        cursor: "pointer",
+                        padding: 0,
                       }}
                     >
                       <span
-                        className="h-3 w-3 flex-shrink-0"
+                        className="block transition-all"
                         style={{
-                          background: selected ? "var(--accent)" : "transparent",
-                          border: `1px solid ${selected ? "var(--accent)" : "var(--border)"}`,
+                          width: 16,
+                          height: 16,
+                          borderRadius: "var(--radius-full)",
+                          background: isOn ? "var(--bg-base)" : "var(--text-disabled)",
+                          transform: isOn ? "translateX(19px)" : "translateX(2px)",
+                          marginTop: 2,
                         }}
                       />
-                      <div>
-                        <p className="text-sm" style={{ color: "var(--text-primary)" }}>
-                          {tool.name}
-                        </p>
-                        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                          {tool.desc}
-                        </p>
-                      </div>
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex gap-2 pt-2">
-              <button
-                onClick={handleSave}
-                disabled={loadingAction === "save"}
-                className="flex-1 py-3 text-sm font-medium tracking-wider disabled:opacity-50"
-                style={{ background: "var(--accent)", color: "var(--bg-primary)" }}
-              >
-                {loadingAction === "save" ? t("agents.saving") : editing?.id ? t("agents.update_btn") : t("agents.create_btn")}
-              </button>
-              <button
-                onClick={() => {
-                  setEditing(null);
-                  setTab("list");
-                  setIsCustomSchedule(false);
-                  setError(null);
-                }}
-                className="px-6 py-3 text-sm"
-                style={{ color: "var(--text-secondary)", border: "1px solid var(--border)" }}
-              >
-                {t("common.cancel")}
-              </button>
-            </div>
-          </div>
-        ) : tab === "list" ? (
-          <div className="p-5 space-y-3">
-            <button
-              onClick={() => {
-                setEditing({ tools: [] });
-                setTab("create");
-                setError(null);
-              }}
-              className="w-full py-3 text-sm font-medium tracking-wider hover:opacity-90"
-              style={{ background: "var(--accent)", color: "var(--bg-primary)" }}
-            >
-              {t("agents.create")}
-            </button>
-            {agents.map((agent) => (
-              <div
-                key={agent.id}
-                className="p-4"
-                style={{ background: "var(--bg-secondary)", border: "1px solid var(--border)" }}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium" style={{ color: "var(--accent)" }}>
-                    {agent.name}
-                  </span>
-                  <span
-                    className="h-2 w-2"
-                    style={{
-                      background: agent.enabled ? "var(--accent)" : "var(--text-secondary)",
-                    }}
-                  />
-                </div>
-                {agent.description && (
-                  <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-                    {agent.description}
-                  </p>
-                )}
-                {agent.schedule && (
-                  <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-                    Schedule: {agent.schedule}
-                  </p>
-                )}
-                {agent.tools.length > 0 && (
-                  <div className="flex gap-1 mt-2">
-                    {agent.tools.map((toolId) => (
-                      <span
-                        key={toolId}
-                        className="text-[10px] px-2 py-0.5"
-                        style={{ background: "var(--bg-tertiary)", color: "var(--text-secondary)", border: "1px solid var(--border)" }}
-                      >
-                        {toolId}
-                      </span>
-                    ))}
                   </div>
-                )}
-                <div className="flex gap-2 mt-3">
-                  <button
-                    onClick={() => handleTrigger(agent.id)}
-                    disabled={loadingAction === `trigger-${agent.id}`}
-                    className="text-xs px-3 py-1 disabled:opacity-50"
-                    style={{ background: "var(--accent)", color: "var(--bg-primary)" }}
-                  >
-                    {loadingAction === `trigger-${agent.id}` ? t("agents.running") : t("agents.run_now")}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setEditing(agent);
-                      setTab("create");
-                      setIsCustomSchedule(
-                        !!agent.schedule && !SCHEDULE_PRESETS.some((p) => p.value === agent.schedule)
-                      );
-                    }}
-                    className="text-xs px-3 py-1"
-                    style={{ color: "var(--text-secondary)", border: "1px solid var(--border)" }}
-                  >
-                    {t("common.edit")}
-                  </button>
-                  <button
-                    onClick={() => handleDelete(agent.id)}
-                    disabled={loadingAction === `delete-${agent.id}`}
-                    className="text-xs px-3 py-1 disabled:opacity-50"
-                    style={{ color: "#ff4444", border: "1px solid #ff4444" }}
-                  >
-                    {loadingAction === `delete-${agent.id}` ? t("agents.deleting") : t("common.delete")}
-                  </button>
                 </div>
-              </div>
-            ))}
-            {!agents.length && (
-              <p className="text-center text-sm py-8" style={{ color: "var(--text-secondary)" }}>
-                {t("agents.no_agents")}
-              </p>
-            )}
+              );
+            })}
           </div>
-        ) : (
-          <div className="p-5 space-y-2">
-            {runs.map((run) => (
-              <div
-                key={run.id}
-                className="p-3"
-                style={{ borderBottom: "1px solid var(--border)" }}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm" style={{ color: "var(--text-primary)" }}>
-                    {run.agents?.name || "Unknown"}
-                  </span>
-                  <span
-                    className="text-xs font-medium tracking-wider"
-                    style={{ color: statusColor(run.status) }}
-                  >
-                    {run.status.toUpperCase()}
-                  </span>
-                </div>
-                <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
-                  {new Date(run.created_at).toLocaleString()}
-                </p>
-                {run.output_summary && (
-                  <p className="text-xs mt-2" style={{ color: "var(--text-secondary)" }}>
-                    {run.output_summary}
-                  </p>
-                )}
-              </div>
-            ))}
-            {!runs.length && (
-              <p className="text-center text-sm py-8" style={{ color: "var(--text-secondary)" }}>
-                {t("agents.no_runs")}
-              </p>
-            )}
-          </div>
+        </div>
+
+        {/* Empty state */}
+        {!agents.length && !PRESET_AGENTS.length && (
+          <p
+            className="text-center py-12"
+            style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}
+          >
+            {t("agents.no_agents")}
+          </p>
         )}
       </div>
     </div>

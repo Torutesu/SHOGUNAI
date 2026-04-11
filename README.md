@@ -5,16 +5,38 @@ AI-native personal OS. Captures your screen, builds persistent Work Memory, and 
 ## Architecture
 
 ```
-Desktop (Tauri)          Cloud (Hono)           Mobile (Expo)
-┌──────────────┐    ┌──────────────────┐    ┌─────────────┐
-│ Screen Cap   │    │ Sync API         │    │ Search      │
-│ SQLite+FTS5  │───▶│ Semantic Search  │◀───│ Digest      │
-│ System Tray  │    │ Agent Engine     │    │ Agents      │
-│ Local Search │    │ Morning Digest   │    │ Settings    │
-└──────────────┘    │ Stripe Billing   │    └─────────────┘
-                    │ pgvector         │
-                    └──────────────────┘
+Desktop (Tauri v2)            Cloud (Hono)              Mobile (Expo)
+┌────────────────────┐    ┌─────────────────────┐    ┌──────────────┐
+│ Accessibility API  │    │ Sync API            │    │ Search       │
+│ Vision OCR         │    │ Semantic Search     │    │ Digest       │
+│ CoreAudio+Whisper  │───▶│ Agent Engine (L1-3) │◀───│ Agents       │
+│ SQLite + FTS5      │    │ Routines Scheduler  │    │ Memory       │
+│ Knowledge Graph    │    │ Morning Briefing    │    │ Settings     │
+│ PII Masking        │    │ Memory API (Pro)    │    └──────────────┘
+└────────────────────┘    │ Stripe Billing      │
+                          │ pgvector            │
+                          └─────────────────────┘
 ```
+
+## Key Screens
+
+- **New Thread** — Main prompt with Agent/Memory mode toggles
+- **Search** — Natural language cross-app search with context
+- **Agents** — Active agents + library (Meeting Closer, Email Drafter, etc.)
+- **Memory** — Knowledge graph, timeline feed, stats
+- **Meeting Notes** — Auto-generated summaries, action items, email drafts
+- **Routines** — Morning Briefing, EOD Digest, Weekly Review, etc.
+- **Command Palette** (⌘+Space) — Global floating action search
+- **Daily Briefing** — Morning overlay with meetings, tasks, priority replies
+
+## Pricing
+
+| Free | Standard $49/mo | Pro $99/mo |
+|------|----------------|------------|
+| Budget model | Built-in API | BYOK + model selection |
+| Limited memory | Full memory (capped) | Unlimited memory |
+| Limited agents | 1-2 agents | Unlimited agents + Pipes |
+| — | — | Memory API + Analytics |
 
 ## Prerequisites
 
@@ -26,40 +48,31 @@ Desktop (Tauri)          Cloud (Hono)           Mobile (Expo)
 ## Quick Start
 
 ```bash
-# 1. Setup
 ./scripts/setup.sh
-
-# 2. Start local Supabase (optional, for cloud features)
-supabase start
-supabase db reset
-
-# 3. Start API server
-cd api && pnpm dev
-
-# 4. Start desktop app
-pnpm tauri dev
+supabase start && supabase db reset  # optional
+cd api && pnpm dev                    # API server
+pnpm tauri dev                        # desktop app
 ```
 
 ## Project Structure
 
 ```
-├── src/                    # Desktop frontend (React + TailwindCSS)
+├── src/                    # Desktop frontend (React)
+│   ├── components/         # UI components
+│   └── i18n.tsx            # EN/JA translations
 ├── src-tauri/              # Desktop backend (Rust)
 │   └── src/
 │       ├── auth/           # Supabase Auth + Keychain
-│       ├── capture/        # Screen capture (Accessibility + OCR)
-│       ├── storage/        # SQLite + FTS5
-│       ├── settings/       # JSON config management
+│       ├── capture/        # Accessibility API + OCR + Audio
+│       ├── storage/        # SQLite + FTS5 + Knowledge Graph
+│       ├── privacy/        # PII masking
+│       ├── crypto/         # AES-256-GCM + Argon2id
 │       ├── sync/           # Cloud sync engine
-│       └── commands.rs     # Tauri IPC (27 commands)
+│       └── commands.rs     # Tauri IPC commands
 ├── api/                    # Cloud API (Hono + TypeScript)
-│   └── src/
-│       ├── routes/         # sync, search, agents, digest, stripe
-│       ├── services/       # Cron scheduler
-│       └── lib/            # auth, byok, embedding, supabase
-├── mobile/                 # Mobile app (Expo + React Native)
-│   └── app/                # Expo Router pages
+├── mobile/                 # Mobile (Expo + React Native)
 ├── supabase/               # Database migrations
+├── web/                    # Landing page + demo
 └── .github/workflows/      # CI/CD
 ```
 
@@ -68,29 +81,23 @@ pnpm tauri dev
 | Layer | Technology |
 |-------|-----------|
 | Desktop | Tauri v2 (Rust + React) |
-| Screen Capture | macOS Accessibility API + Vision OCR |
+| Capture | macOS Accessibility API + Vision OCR + CoreAudio + Whisper.cpp |
 | Local DB | SQLite + FTS5 |
 | Cloud DB | pgvector on Supabase |
 | API | Hono (TypeScript) |
-| Agent Runtime | Cron scheduler + BYOK LLM router |
+| Agent Runtime | L1/L2/L3 execution + BYOK LLM router |
 | Auth | Supabase Auth |
-| Payments | Stripe |
+| Payments | Stripe (Free/Standard/Pro) |
 | Mobile | Expo (React Native) |
 | CI/CD | GitHub Actions + Cloud Run |
 
-## Testing
+## Design System
 
-```bash
-# Rust tests
-cd src-tauri && cargo test
-
-# API type check
-cd api && npx tsc --noEmit
-```
-
-## Deployment
-
-See [DEPLOY.md](DEPLOY.md) for production deployment instructions.
+- **Theme**: Dark only (#0A0A0A base)
+- **Accent**: Gold #C9A84C
+- **Fonts**: Inter + Noto Sans JP + JetBrains Mono
+- **Radius**: 4px–14px
+- **Animations**: 200ms ease-out standard
 
 ## License
 

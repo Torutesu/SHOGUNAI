@@ -333,3 +333,61 @@ pub fn try_restore_session(state: State<AppState>) -> AuthState {
     }
     state.auth.get_state()
 }
+
+// Knowledge Graph commands
+
+#[tauri::command]
+pub fn get_knowledge_stats(
+    state: State<AppState>,
+) -> Result<serde_json::Value, String> {
+    let (total, people, projects) = state
+        .db
+        .get_knowledge_stats()
+        .map_err(|e| format!("Stats error: {}", e))?;
+    let capture_count = state
+        .db
+        .get_capture_count()
+        .map_err(|e| format!("Count error: {}", e))?;
+    Ok(serde_json::json!({
+        "total_memories": capture_count,
+        "total_nodes": total,
+        "people": people,
+        "projects": projects
+    }))
+}
+
+#[tauri::command]
+pub fn get_knowledge_nodes(
+    state: State<AppState>,
+    node_type: Option<String>,
+    limit: Option<i64>,
+) -> Result<serde_json::Value, String> {
+    let limit = limit.unwrap_or(50);
+    let nodes = state
+        .db
+        .get_knowledge_nodes(node_type.as_deref(), limit)
+        .map_err(|e| format!("Nodes error: {}", e))?;
+    let result: Vec<serde_json::Value> = nodes
+        .into_iter()
+        .map(|(id, ntype, name, count, last_seen)| {
+            serde_json::json!({ "id": id, "type": ntype, "name": name, "mention_count": count, "last_seen_at": last_seen })
+        })
+        .collect();
+    Ok(serde_json::json!({ "nodes": result }))
+}
+
+#[tauri::command]
+pub fn start_focus_session(
+    state: State<AppState>,
+    task_name: String,
+    context_note: Option<String>,
+) -> Result<i64, String> {
+    state.db.start_focus_session(&task_name, context_note.as_deref())
+        .map_err(|e| format!("Focus error: {}", e))
+}
+
+#[tauri::command]
+pub fn complete_focus_session(state: State<AppState>, id: i64) -> Result<(), String> {
+    state.db.complete_focus_session(id)
+        .map_err(|e| format!("Focus error: {}", e))
+}

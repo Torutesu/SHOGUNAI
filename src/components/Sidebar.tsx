@@ -2,12 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { useState, useEffect } from "react";
 import { useI18n } from "../i18n";
 
-type Page = "chat" | "search" | "meetings" | "agents" | "settings";
+export type Page = "thread" | "search" | "agents" | "memory" | "meetings" | "routines" | "settings";
 
 interface SidebarProps {
   currentPage: Page;
   onNavigate: (page: Page) => void;
-  captureCount: number;
   isCapturing: boolean;
   email?: string | null;
   onSignOut?: () => void;
@@ -18,17 +17,10 @@ interface RecentItem {
   title: string;
 }
 
-function Sidebar({
-  currentPage,
-  onNavigate,
-  captureCount,
-  isCapturing,
-  email,
-  onSignOut,
-}: SidebarProps) {
+function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: SidebarProps) {
   const { t } = useI18n();
   const [recents, setRecents] = useState<RecentItem[]>([]);
-  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
 
   useEffect(() => {
     invoke<Array<{ id: number; app_name: string; window_title: string; content: string }>>(
@@ -39,9 +31,7 @@ function Sidebar({
         setRecents(
           captures.map((c) => ({
             id: String(c.id),
-            title:
-              c.window_title ||
-              c.content.slice(0, 36) + (c.content.length > 36 ? "..." : ""),
+            title: c.window_title || c.content.slice(0, 32) + (c.content.length > 32 ? "..." : ""),
           })),
         );
       })
@@ -50,111 +40,123 @@ function Sidebar({
 
   return (
     <div
-      className="relative flex h-full w-60 flex-col"
-      style={{ background: "var(--bg-secondary)", borderRight: "1px solid var(--border)" }}
+      className="relative flex h-full flex-col"
+      style={{
+        width: 240,
+        minWidth: 240,
+        background: "var(--bg-base)",
+        borderRight: "1px solid var(--border)",
+        padding: "var(--space-md) var(--space-sm)",
+      }}
     >
-      {/* Logo — drag region */}
-      <div className="px-5 pt-5 pb-3" data-tauri-drag-region>
-        <h1
-          className="text-base font-bold tracking-[0.2em]"
-          style={{ color: "var(--accent)", fontFamily: "'Bebas Neue', sans-serif" }}
-        >
+      {/* Header */}
+      <div
+        className="flex items-center gap-2 mb-4"
+        style={{ height: 52, paddingLeft: "var(--space-sm)" }}
+        data-tauri-drag-region
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ color: "var(--gold)" }}>
+          <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
+          <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.5" />
+          <line x1="12" y1="2" x2="12" y2="8" stroke="currentColor" strokeWidth="1.5" />
+          <line x1="12" y1="16" x2="12" y2="22" stroke="currentColor" strokeWidth="1.5" />
+          <line x1="2" y1="12" x2="8" y2="12" stroke="currentColor" strokeWidth="1.5" />
+          <line x1="16" y1="12" x2="22" y2="12" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+        <span style={{ fontSize: "var(--size-md)", fontWeight: 600, color: "var(--text-gold)" }}>
           SHOGUN
-        </h1>
+        </span>
       </div>
 
-      {/* Primary Nav */}
-      <nav className="px-2 space-y-px">
-        <NavItem icon={<PlusIcon />} label={t("sidebar.new_chat")} active={currentPage === "chat"} onClick={() => onNavigate("chat")} />
+      {/* Navigation */}
+      <nav className="space-y-px">
+        <NavItem icon={<PlusIcon />} label={t("sidebar.new_thread")} active={currentPage === "thread"} onClick={() => onNavigate("thread")} />
         <NavItem icon={<SearchIcon />} label={t("sidebar.search")} active={currentPage === "search"} onClick={() => onNavigate("search")} shortcut="⌘K" />
-        <NavItem icon={<MicIcon />} label={t("sidebar.meetings")} active={currentPage === "meetings"} onClick={() => onNavigate("meetings")} badge={t("sidebar.beta")} />
         <NavItem icon={<AgentIcon />} label={t("sidebar.agents")} active={currentPage === "agents"} onClick={() => onNavigate("agents")} />
+        <NavItem icon={<MemoryIcon />} label={t("sidebar.memory")} active={currentPage === "memory"} onClick={() => onNavigate("memory")} />
+        <NavItem icon={<MicIcon />} label={t("sidebar.meetings")} active={currentPage === "meetings"} onClick={() => onNavigate("meetings")} />
+        <NavItem icon={<RoutineIcon />} label={t("sidebar.routines")} active={currentPage === "routines"} onClick={() => onNavigate("routines")} />
       </nav>
 
-      {/* Divider */}
-      <div className="mx-4 my-4 h-px" style={{ background: "var(--border)" }} />
+      <div className="my-3 h-px" style={{ background: "var(--border)" }} />
 
       {/* Recents */}
-      <div className="px-4 flex-1 overflow-y-auto">
-        <p className="text-[11px] font-medium tracking-wider mb-2" style={{ color: "var(--text-secondary)" }}>
-          {t("sidebar.recents")}
+      <div className="flex-1 overflow-y-auto px-1">
+        <p style={{ fontSize: "var(--size-xs)", fontWeight: 600, color: "var(--text-disabled)", letterSpacing: "0.06em", padding: "var(--space-md) var(--space-sm) var(--space-xs)" }}>
+          RECENTS
         </p>
         <div className="space-y-px">
           {recents.map((item) => (
             <button
               key={item.id}
-              className="w-full text-left px-2 py-1.5 text-[13px] truncate transition-colors hover:bg-white/5"
-              style={{ color: "var(--text-secondary)" }}
+              className="w-full text-left truncate flex items-center"
+              style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", height: 28, padding: "0 var(--space-sm)", borderRadius: "var(--radius-md)", transition: "background var(--transition-fast)" }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
               onClick={() => onNavigate("search")}
             >
               {item.title}
             </button>
           ))}
           {recents.length === 0 && (
-            <p className="text-[11px] px-2 py-1" style={{ color: "var(--text-secondary)", opacity: 0.5 }}>
+            <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", padding: "var(--space-xs) var(--space-sm)", opacity: 0.6 }}>
               {t("sidebar.no_recent")}
             </p>
           )}
         </div>
       </div>
 
-      {/* Context status */}
-      <div className="px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span
-            className="h-[6px] w-[6px]"
-            style={{ background: isCapturing ? "#4CAF50" : "var(--text-secondary)" }}
-          />
-          <span className="text-[12px]" style={{ color: isCapturing ? "var(--text-primary)" : "var(--text-secondary)" }}>
-            {isCapturing ? t("sidebar.context_on") : t("sidebar.context_off")}
+      {/* Bottom */}
+      <div className="mt-auto space-y-2">
+        {/* Memory badge */}
+        <div className="flex items-center gap-2" style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "var(--space-sm)" }}>
+          <span style={{ width: 8, height: 8, borderRadius: "var(--radius-full)", background: isCapturing ? "var(--status-active)" : "var(--text-disabled)", flexShrink: 0 }} className={isCapturing ? "animate-pulse" : ""} />
+          <span style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>
+            {isCapturing ? t("sidebar.memory_active") : t("sidebar.memory_paused")}
           </span>
+        </div>
+
+        {/* Account */}
+        <div style={{ borderTop: "1px solid var(--border)", paddingTop: "var(--space-sm)" }}>
+          <button
+            className="flex items-center gap-3 w-full text-left"
+            style={{ padding: "var(--space-sm)", borderRadius: "var(--radius-md)", transition: "background var(--transition-fast)" }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            onClick={() => setShowAccountMenu((v) => !v)}
+          >
+            <div className="flex items-center justify-center flex-shrink-0" style={{ width: 32, height: 32, borderRadius: "var(--radius-full)", background: "var(--gold-dim)", color: "var(--text-gold)", fontSize: "var(--size-sm)", fontWeight: 600 }}>
+              {(email || "U")[0].toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate" style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)" }}>{email || t("sidebar.local_user")}</p>
+              <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>{email ? "Standard" : t("sidebar.local")}</p>
+            </div>
+            <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)" }}>▾</span>
+          </button>
         </div>
       </div>
 
-      {/* User section */}
-      <div
-        className="border-t"
-        style={{ borderColor: "var(--border)" }}
-      >
-        <button
-          className="flex items-center gap-3 w-full px-4 py-3 text-left transition-colors hover:bg-white/5"
-          onClick={() => setShowUserMenu((v) => !v)}
-        >
-          <div
-            className="flex h-8 w-8 items-center justify-center text-sm font-bold flex-shrink-0"
-            style={{ background: "var(--bg-tertiary)", color: "var(--text-primary)", border: "1px solid var(--border)" }}
-          >
-            {(email || "U")[0].toUpperCase()}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] truncate" style={{ color: "var(--text-primary)" }}>
-              {email || t("sidebar.local_user")}
-            </p>
-            <p className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
-              {email ? t("sidebar.pro") : t("sidebar.local")}
-            </p>
-          </div>
-        </button>
-      </div>
-
-      {/* User dropdown menu */}
-      {showUserMenu && (
+      {/* Account menu */}
+      {showAccountMenu && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setShowUserMenu(false)} />
-          <div
-            className="absolute bottom-16 left-3 right-3 z-50 py-1"
-            style={{ background: "var(--bg-tertiary)", border: "1px solid var(--border)", boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}
-          >
+          <div className="fixed inset-0 z-40" onClick={() => setShowAccountMenu(false)} />
+          <div className="absolute z-50 animate-scaleIn" style={{ bottom: 72, left: "var(--space-sm)", right: "var(--space-sm)", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "var(--space-xs) 0" }}>
             {email && (
-              <div className="px-4 py-2.5 border-b" style={{ borderColor: "var(--border)" }}>
-                <p className="text-[12px] truncate" style={{ color: "var(--text-secondary)" }}>{email}</p>
+              <div style={{ padding: "var(--space-sm) var(--space-md)", borderBottom: "1px solid var(--border)" }}>
+                <p className="truncate" style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>{email}</p>
               </div>
             )}
-            <MenuItem icon={<SettingsIcon />} label={t("sidebar.settings")} shortcut="⌘," onClick={() => { setShowUserMenu(false); onNavigate("settings"); }} />
-            <div className="mx-3 my-1 h-px" style={{ background: "var(--border)" }} />
-            {onSignOut && (
-              <MenuItem icon={<LogoutIcon />} label={t("sidebar.logout")} onClick={() => { setShowUserMenu(false); onSignOut(); }} />
-            )}
+            <MenuItem label={t("sidebar.settings")} onClick={() => { setShowAccountMenu(false); onNavigate("settings"); }} />
+            <MenuItem label={t("sidebar.upgrade")} onClick={() => setShowAccountMenu(false)} />
+            <MenuItem label={t("sidebar.mobile")} onClick={() => setShowAccountMenu(false)} />
+            <div className="my-1 h-px mx-3" style={{ background: "var(--border)" }} />
+            <MenuItem label={t("sidebar.feedback")} onClick={() => setShowAccountMenu(false)} />
+            <MenuItem label={t("sidebar.help")} onClick={() => setShowAccountMenu(false)} />
+            <MenuItem label={t("sidebar.changelog")} onClick={() => setShowAccountMenu(false)} />
+            <div className="my-1 h-px mx-3" style={{ background: "var(--border)" }} />
+            <MenuItem label={t("sidebar.referral")} accent onClick={() => setShowAccountMenu(false)} />
+            {onSignOut && <MenuItem label={t("sidebar.logout")} onClick={() => { setShowAccountMenu(false); onSignOut(); }} />}
           </div>
         </>
       )}
@@ -162,88 +164,36 @@ function Sidebar({
   );
 }
 
-function NavItem({
-  icon,
-  label,
-  active,
-  badge,
-  shortcut,
-  onClick,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  active: boolean;
-  badge?: string;
-  shortcut?: string;
-  onClick: () => void;
-}) {
+function NavItem({ icon, label, active, shortcut, onClick }: { icon: React.ReactNode; label: string; active: boolean; shortcut?: string; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="flex items-center gap-2.5 w-full px-3 py-2 text-[13px] transition-colors"
-      style={{
-        background: active ? "var(--bg-tertiary)" : "transparent",
-        color: active ? "var(--text-primary)" : "var(--text-secondary)",
-      }}
+      className="flex items-center w-full"
+      style={{ height: 36, padding: "0 var(--space-sm)", borderRadius: "var(--radius-md)", gap: "var(--space-sm)", background: active ? "var(--bg-surface)" : "transparent", color: active ? "var(--text-gold)" : "var(--text-primary)", fontSize: "var(--size-sm)", fontWeight: 500, transition: "background var(--transition-fast)" }}
+      onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = "var(--bg-surface-alt)"; }}
+      onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = "transparent"; }}
     >
-      <span style={{ opacity: active ? 1 : 0.7 }}>{icon}</span>
+      <span style={{ opacity: active ? 1 : 0.6, color: active ? "var(--gold)" : "var(--text-secondary)" }}>{icon}</span>
       <span className="flex-1 text-left">{label}</span>
-      {badge && (
-        <span className="text-[10px] px-1.5 py-px font-medium" style={{ background: "var(--accent)", color: "var(--bg-primary)" }}>
-          {badge}
-        </span>
-      )}
-      {shortcut && (
-        <span className="text-[11px]" style={{ color: "var(--text-secondary)", opacity: 0.5 }}>
-          {shortcut}
-        </span>
-      )}
+      {shortcut && <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)" }}>{shortcut}</span>}
     </button>
   );
 }
 
-function MenuItem({
-  icon,
-  label,
-  shortcut,
-  onClick,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  shortcut?: string;
-  onClick: () => void;
-}) {
+function MenuItem({ label, accent, onClick }: { label: string; accent?: boolean; onClick: () => void }) {
   return (
-    <button
-      onClick={onClick}
-      className="flex items-center gap-3 w-full px-4 py-2.5 text-[13px] transition-colors hover:bg-white/5"
-      style={{ color: "var(--text-secondary)" }}
-    >
-      {icon}
-      <span className="flex-1 text-left">{label}</span>
-      {shortcut && <span className="text-[11px]" style={{ opacity: 0.5 }}>{shortcut}</span>}
-    </button>
+    <button onClick={onClick} className="w-full text-left" style={{ fontSize: "var(--size-sm)", color: accent ? "var(--text-gold)" : "var(--text-primary)", padding: "10px var(--space-md)", transition: "background var(--transition-fast)" }}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+    >{label}</button>
   );
 }
 
-// Icons
-function PlusIcon() {
-  return (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><path d="M12 8v8M8 12h8" /></svg>);
-}
-function SearchIcon() {
-  return (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>);
-}
-function MicIcon() {
-  return (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /></svg>);
-}
-function AgentIcon() {
-  return (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="4" /><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2" /></svg>);
-}
-function SettingsIcon() {
-  return (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3" /><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" /></svg>);
-}
-function LogoutIcon() {
-  return (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>);
-}
+function PlusIcon() { return (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14" /></svg>); }
+function SearchIcon() { return (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>); }
+function AgentIcon() { return (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg>); }
+function MemoryIcon() { return (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7z" /><path d="M10 21h4" /></svg>); }
+function MicIcon() { return (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /></svg>); }
+function RoutineIcon() { return (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></svg>); }
 
 export default Sidebar;

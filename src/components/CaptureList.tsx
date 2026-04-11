@@ -40,7 +40,7 @@ function highlightMatch(text: string, query: string): string {
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return text.replace(
     new RegExp(`(${escaped})`, "gi"),
-    '<mark style="background:var(--accent);color:var(--bg-primary)">$1</mark>',
+    '<mark style="background:var(--gold);color:var(--bg-base);border-radius:var(--radius-sm);padding:1px 3px">$1</mark>',
   );
 }
 
@@ -50,17 +50,26 @@ function CaptureList({ captures, query, onSelect, hasMore, onLoadMore, loading }
   if (captures.length === 0 && !loading) {
     return (
       <div
-        className="flex flex-1 items-center justify-center"
-        style={{ color: "var(--text-secondary)" }}
+        style={{
+          display: "flex",
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
       >
-        <div className="text-center">
-          <p className="text-sm">
+        <div style={{ textAlign: "center" }}>
+          <p style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}>
             {query ? t("search.no_results") : t("search.no_captures")}
           </p>
-          <p className="mt-1 text-xs opacity-50">
-            {query
-              ? t("search.try_different")
-              : t("search.will_start")}
+          <p
+            style={{
+              fontSize: "var(--size-sm)",
+              color: "var(--text-secondary)",
+              opacity: 0.6,
+              marginTop: "var(--space-xs)",
+            }}
+          >
+            {query ? t("search.try_different") : t("search.will_start")}
           </p>
         </div>
       </div>
@@ -68,54 +77,78 @@ function CaptureList({ captures, query, onSelect, hasMore, onLoadMore, loading }
   }
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div style={{ flex: 1, overflowY: "auto" }}>
       {captures.map((capture) => (
         <div
           key={capture.id}
           onClick={() => onSelect?.(capture)}
-          className="cursor-pointer border-b px-5 py-3 transition-colors hover:opacity-80"
           style={{
-            borderColor: "var(--border)",
-            background: "var(--bg-primary)",
+            padding: `var(--space-sm) var(--space-md)`,
+            borderBottom: "1px solid var(--border-subtle)",
+            cursor: "pointer",
+            transition: `background var(--transition-fast)`,
           }}
           onMouseEnter={(e) =>
-            (e.currentTarget.style.background = "var(--bg-secondary)")
+            (e.currentTarget.style.background = "var(--bg-surface-alt)")
           }
           onMouseLeave={(e) =>
-            (e.currentTarget.style.background = "var(--bg-primary)")
+            (e.currentTarget.style.background = "transparent")
           }
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
               <span
-                className="text-xs font-medium"
-                style={{ color: "var(--accent)" }}
+                style={{
+                  fontSize: "var(--size-xs)",
+                  fontWeight: 600,
+                  color: "var(--text-gold)",
+                  flexShrink: 0,
+                }}
               >
                 {capture.app_name}
               </span>
-              <span style={{ color: "var(--border)" }}>·</span>
               <span
-                className="text-xs"
-                style={{ color: "var(--text-secondary)" }}
+                style={{
+                  fontSize: "var(--size-xs)",
+                  color: "var(--text-secondary)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
               >
                 {capture.window_title}
               </span>
             </div>
             <span
-              className="text-xs"
-              style={{ color: "var(--text-secondary)" }}
+              style={{
+                fontSize: "var(--size-xs)",
+                color: "var(--text-disabled)",
+                flexShrink: 0,
+                marginLeft: 8,
+              }}
             >
               {formatTime(capture.captured_at)}
             </span>
           </div>
           <p
-            className="mt-1.5 line-clamp-2 text-sm leading-relaxed"
-            style={{ color: "var(--text-primary)" }}
+            style={{
+              fontSize: "var(--size-sm)",
+              color: "var(--text-secondary)",
+              marginTop: "var(--space-xs)",
+              lineHeight: 1.5,
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
             dangerouslySetInnerHTML={{
-              __html: highlightMatch(
-                capture.content.slice(0, 200),
-                query,
-              ),
+              __html: highlightMatch(capture.content.slice(0, 200), query),
             }}
           />
         </div>
@@ -123,12 +156,22 @@ function CaptureList({ captures, query, onSelect, hasMore, onLoadMore, loading }
 
       {/* Load more */}
       {hasMore && (
-        <div className="px-5 py-4 text-center">
+        <div style={{ padding: "var(--space-md)", textAlign: "center" }}>
           <button
             onClick={onLoadMore}
             disabled={loading}
-            className="text-xs px-4 py-2 transition-opacity hover:opacity-80 disabled:opacity-50"
-            style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
+            style={{
+              fontSize: "var(--size-sm)",
+              fontFamily: "var(--font-sans)",
+              color: "var(--text-secondary)",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius-md)",
+              padding: "var(--space-sm) var(--space-lg)",
+              cursor: loading ? "default" : "pointer",
+              opacity: loading ? 0.5 : 1,
+              transition: `opacity var(--transition-fast)`,
+            }}
           >
             {loading ? t("common.loading") : t("search.load_more")}
           </button>
@@ -136,8 +179,14 @@ function CaptureList({ captures, query, onSelect, hasMore, onLoadMore, loading }
       )}
 
       {loading && captures.length === 0 && (
-        <div className="px-5 py-8 text-center">
-          <span className="text-xs animate-pulse" style={{ color: "var(--text-secondary)" }}>
+        <div style={{ padding: "var(--space-lg) var(--space-md)", textAlign: "center" }}>
+          <span
+            className="animate-pulse"
+            style={{
+              fontSize: "var(--size-sm)",
+              color: "var(--text-disabled)",
+            }}
+          >
             {t("search.searching")}
           </span>
         </div>

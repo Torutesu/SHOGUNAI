@@ -8,6 +8,8 @@ import agentRoutes from "./routes/agents.js";
 import digestRoutes from "./routes/digest.js";
 import stripeRoutes from "./routes/stripe.js";
 import mcpRoutes from "./routes/mcp.js";
+import routineRoutes from "./routes/routines.js";
+import memoryRoutes from "./routes/memory.js";
 import waitlistRoutes from "./routes/waitlist.js";
 import { startScheduler } from "./services/scheduler.js";
 import { apiRateLimit, syncRateLimit, agentRateLimit } from "./lib/rate-limit.js";
@@ -58,12 +60,16 @@ app.use("/digest/*", authMiddleware);
 app.use("/billing/checkout", authMiddleware);
 app.use("/billing/portal", authMiddleware);
 app.use("/mcp/*", authMiddleware);
+app.use("/routines/*", authMiddleware);
+app.use("/memory/*", authMiddleware);
 
 app.route("/sync", syncRoutes);
 app.route("/search", searchRoutes);
 app.route("/mcp", mcpRoutes);
 app.route("/agents", agentRoutes);
 app.route("/digest", digestRoutes);
+app.route("/routines", routineRoutes);
+app.route("/memory", memoryRoutes);
 app.route("/billing", stripeRoutes);
 
 // 404

@@ -14,10 +14,14 @@
     "windows": [
       {
         "title": "SHOGUN",
-        "width": 800,
+        "width": 860,
         "height": 600,
+        "minWidth": 640,
+        "minHeight": 480,
         "resizable": true,
         "decorations": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
         "transparent": false,
         "visible": true
       }

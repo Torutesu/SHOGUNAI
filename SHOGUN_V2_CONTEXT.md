@@ -31,16 +31,6 @@ based on accumulated context. No competitor fully owns this yet.
 - Productive only while awake — work stops when they sleep
 - Global, English-first, remote-native
 
-**Their daily pain:**
-- Copy-pasting context into ChatGPT every single session
-- Searching Slack for "that thing someone said last week"
-- Waking up to an inbox that didn't sort itself
-- "What did we decide in that meeting?" asked 3x per day
-
-**They are NOT:**
-- Engineers who want a Linux cloud server (→ that's Zo Computer)
-- People who just want meeting transcription (→ that's Granola/Otter)
-
 ---
 
 ## 3. Competitive Landscape
@@ -54,11 +44,7 @@ based on accumulated context. No competitor fully owns this yet.
 | Microsoft Recall | Screen recall in Windows | Mac users, privacy concerns |
 
 **SHOGUN's position:**
-Only product combining:
-1. Work Memory (screen context capture)
-2. Always-on Agent execution (tasks run while you sleep)
-3. BYOK (no AI markup, use your own Claude/GPT/Gemini)
-4. Mobile access (query your memory from anywhere)
+Only product combining Work Memory + Always-on Agents + BYOK + Mobile access.
 
 ---
 
@@ -66,217 +52,200 @@ Only product combining:
 
 **Core statement:**
 > SHOGUN captures everything you've seen and keeps working while you sleep.
-> Your context, always captured. Your tasks, already handled.
 
 **The 3 Pillars:**
-
-① Work Memory
-Everything you've seen on your Mac is searchable.
-No notes, no copy-paste, no "what was that file called."
-SHOGUN reads your screen and remembers it all —
-so you never have to explain your work to an AI again.
-
-② Always-on Agent
-You set the rules. SHOGUN runs them.
-While you sleep: emails sorted, tasks extracted, briefs prepared, follow-ups drafted.
-By morning, your agent has already had a productive night.
-
-③ One Context, Everywhere
-Ask from your iPhone.
-SHOGUN knows what you worked on at 11pm on your Mac.
-One persistent memory. Every device.
-
-**BYOK message:**
-"We don't make money on your AI usage.
-Bring your own API key. We just make it work harder."
+① Work Memory — Everything you've seen is searchable
+② Always-on Agents — Execute tasks autonomously while you sleep
+③ One Context, Everywhere — Query from any device
 
 ---
 
 ## 5. Technical Architecture
 
 ### 5-1. App Framework: Tauri (Rust + React)
+- Tauri v2 with Rust backend, React frontend
+- 10x lighter than Electron (~5MB vs ~150MB)
+- Rust for high-performance screen capture and OCR
 
-Decision rationale:
-- Screenpipe (OSS) has proven Tauri works for this exact use case
-- 10x lighter memory footprint than Electron — critical for 24/7 background process
-- Rust for high-performance screen capture and OCR processing
-- React frontend shared with web dashboard
-- Binary ~5MB vs Electron's ~150MB
+### 5-2. Capture Strategy
+① macOS Accessibility API — structured UI text (priority)
+② Apple Vision.framework OCR — fallback for PDFs, images
+③ CoreAudio + Whisper.cpp — system audio + mic, local transcription
+- Event-driven differential capture (not continuous polling)
+- Auto-detect Zoom/Meet/Teams calls, speaker diarization
 
-Fallback: If no Rust expertise → Electron + React for V1, migrate to Tauri in V2.
+### 5-3. Memory Architecture
+- Local-first: SQLite + FTS5 + pgvector
+- Hot/Warm/Cold 3-tier memory structure
+- Knowledge graph: people, organizations, projects, tasks, documents
+- Auto-tagging and clustering
+- Standard plan: memory cap / Pro: unlimited
 
-### 5-2. Screen Capture Strategy
+### 5-4. Agent Execution Levels
+- **L1: Auto** — summaries, tags, reminders (no approval needed)
+- **L2: Propose → One-click approve** — drafts, task extraction, meeting notes
+- **L3: Explicit confirmation** — send emails, post messages, create events
 
-Priority order:
+### 5-5. Data Flow
 
-  ① macOS Accessibility API  [TOP PRIORITY]
-     - Reads structured UI text directly from app elements
-     - 100% accuracy, zero OCR needed, minimal CPU
-     - Works on: browsers, Slack, Notion, email, most Electron apps
+```
+[Mac — Local Layer]
+Screen Capture (event-driven)
+  → Accessibility API → Vision OCR fallback → Whisper.cpp (audio)
+  → PII masking → Local SQLite + FTS5
+  → Background async → encrypt (AES-256) → push cloud diffs
 
-  ② Apple Vision.framework OCR  [FALLBACK]
-     - Used when Accessibility API returns no text
-     - e.g., PDFs in Preview, video players, image-heavy apps
-     - On-device, fast, no cloud dependency
+[Cloud — Minimal Layer]
+pgvector (Supabase) → Embeddings → Semantic search
+Agent Engine (Cloud Run) → Cron scheduler → Tool execution
+API Gateway (Hono) → Auth → REST endpoints
 
-  ③ CoreAudio + Whisper.cpp  [AUDIO]
-     - System audio + mic capture
-     - Whisper.cpp runs locally (Apple Silicon optimized)
-     - Real-time meeting transcription
+[Mobile — Query Layer]
+React Native → Query pgvector → Agent instructions → Digest
+```
 
-What we explicitly DO NOT capture:
-- Password managers (1Password, Bitwarden, Keychain)
-- Private/Incognito browser windows
-- Sensitive form fields (credit card, SSN patterns)
-- User-excluded apps
+### 5-6. Model Strategy
+- Memory indexing/classification → Haiku / Flash (cost optimal)
+- Agent reasoning/complex tasks → Sonnet
+- Daily search/summaries → local small models (Qwen3-14B etc.)
+- Chinese models (DeepSeek etc.) → opt-in only with explicit consent
+- Pro BYOK / local models (Ollama) → supported but user-responsible
 
-### 5-3. Data Flow
+### 5-7. Infrastructure Cost (per user/month)
+~$2–5/user/month at scale → ~90% gross margin at $49/mo
 
-  [Mac — Local Layer]
-  Screen Capture (event-driven, not polling)
-    → Accessibility API: structured text (priority)
-    → Vision.framework OCR: fallback
-    → CoreAudio + Whisper.cpp: audio (local)
-    ↓
-  Local SQLite + FTS5
-    → Immediate write (zero latency for user)
-    → Full-text search works offline
-    ↓
-  Background async queue
-    → Diff only (新規テキストブロックのみ)
-    → Compress + encrypt (AES-256)
-    → Push to cloud
-
-  [Cloud — Minimal Layer]
-  pgvector (Supabase or Neon — multi-tenant)
-    → Embedding generation (text-embedding-3-small)
-    → Semantic search index
-
-  Agent Execution Engine
-    → Cron-style scheduler (Cloud Run)
-    → Tool execution: Gmail API, Calendar API, Slack API
-    → BYOK router → user's Claude/GPT/Gemini key
-
-  API Gateway (Hono or FastAPI)
-    → Auth (Clerk or Supabase Auth)
-    → REST endpoints for mobile + web dashboard
-
-  [Mobile — Query Layer]
-  React Native (iOS + Android)
-    → Direct query to cloud pgvector
-    → Send instructions to Agent Engine
-    → Read morning digest / agent activity log
-
-### 5-4. Sync Architecture
-
-Principle: Local is Single Source of Truth.
-Cloud = replica + agent execution environment.
-
-Zero-lag guarantees:
-1. Write-ahead local: SQLite write first, cloud push is async queue
-2. Incremental sync: Only new text blocks pushed (diff, not full dump)
-3. Optimistic UI: Mobile shows last known state instantly, updates on response
-4. Offline resilience: Capture continues; sync resumes on reconnect
-
-Sync frequency:
-- Text context: Near-real-time (30-second batch push)
-- Audio transcription: End of meeting + near-real-time chunks
-- Agent results: Push on completion
-
-### 5-5. Infrastructure Cost (per user/month)
-
-  pgvector (Supabase, multi-tenant):    $1.00 – $3.00
-  Agent execution (Cloud Run):          $0.50 – $2.00
-  S3 storage (text only, compressed):   $0.05 – $0.10
-  Bandwidth:                            $0.10 – $0.20
-  TOTAL:                               ~$2 – $5 / user / month
-
-At $49/month pricing → ~90% gross margin.
-BYOK = LLM inference costs $0 to SHOGUN.
-
-### 5-6. Full Tech Stack
-
-  Desktop App:     Tauri (Rust + React)
-  Screen Capture:  macOS Accessibility API → Vision.framework OCR
-  Audio:           CoreAudio + Whisper.cpp (local)
-  Local DB:        SQLite + FTS5
-  Cloud DB:        pgvector on Supabase or Neon
-  Agent Runtime:   Cloud Run (Python or Node.js)
-  API:             Hono (TypeScript) or FastAPI (Python)
-  Auth:            Clerk or Supabase Auth
-  Mobile:          React Native
-  Payments:        Stripe
-  Monitoring:      Sentry + PostHog
+### 5-8. Full Tech Stack
+Desktop: Tauri v2 (Rust + React)
+Capture: macOS Accessibility API → Vision OCR → CoreAudio + Whisper.cpp
+Local DB: SQLite + FTS5
+Cloud DB: pgvector on Supabase
+Agent Runtime: Cloud Run (TypeScript)
+API: Hono (TypeScript)
+Auth: Supabase Auth
+Mobile: React Native (Expo)
+Payments: Stripe
+Monitoring: Sentry + PostHog
 
 ---
 
 ## 6. Pricing
 
-  Monthly:  $62 / month
-  Annual:   $49 / month (billed $588/year — save $156 vs monthly)
-  Trial:    7 days free · No credit card required
-  BYOK:     User brings own API key · SHOGUN charges $0 for AI usage
-  Team:     Coming soon (target: $99/seat/month, min 3 seats)
+| Plan | Price | Features |
+|------|-------|---------|
+| Free | $0 | Budget model, limited memory, limited agents, no API/analytics |
+| Standard | $49/mo | Built-in API (hidden routing), full Work Memory (capped), 1-2 agents |
+| Pro | $99/mo | BYOK, model selection, local models, unlimited memory/agents, Pipes, API, analytics |
 
-What's included:
-- Work Memory — unlimited screen capture + search
-- Always-on Agent — 24/7 task execution
-- Mobile access — iOS + Android
-- All AI models via BYOK
-- Automatic meeting transcription
-- Morning digest (agent activity report)
+Trial: 7 days free, no credit card required.
 
 ---
 
-## 7. Go-to-Market
+## 7. UI/UX Architecture
 
-Phase 1: PLG via SNS (Month 1–3)
-- Target: Technically-aware PMs and operators on X (Twitter)
-- Viral mechanic: Auto-generated shareable morning digest
-- Content hook: "What SHOGUN handled while I slept"
+### Design Principles
+- Littlebird structure as base (left sidebar + main area) with Agents + Memory additions
+- Dark theme only
+- Fonts: Inter (English) + Noto Sans JP (Japanese fallback) + JetBrains Mono (code)
+- Minimal animations, 200ms ease-out standard
+- macOS native window behavior (traffic light buttons, hiddenTitleBar)
+- Window: default 860×600px, min 640×480px, resizable
 
-Phase 2: Product Hunt + Show HN (Month 2)
-- Product Hunt: Target #1 Product of the Day
-- Show HN: Emphasize BYOK + Tauri architecture
+### Color System
+```
+Backgrounds:  #0A0A0A (base), #111111 (surface), #1A1A1A (surface-alt), #161616 (input)
+Borders:      #2A2A2A (standard), #1F1F1F (subtle)
+Gold:         #C9A84C (primary), #E2C97E (light), #7A6330 (dim), rgba(201,168,76,0.12) (glow)
+Text:         #F0EDE8 (primary), #8A8580 (secondary), #3D3B38 (disabled), #C9A84C (gold)
+Status:       #3DAA6E (active), #C4873A (warn), #B84455 (error), #3A6EA8 (info)
+Radius:       4px (sm), 8px (md), 14px (lg), 9999px (full)
+```
 
-Phase 3: Team plan + referral (Month 4+)
-- Referral: Give 1 month, get 1 month
+### Screen Map
+1. **Left Sidebar** (240px) — Logo, nav (New Thread, Search, Agents, Memory, Meeting Notes, Routines), recents, Memory status, account
+2. **New Thread (Home)** — Main prompt input, suggest cards, connected apps
+3. **Search** — Natural language cross-app search with context
+4. **Agents** — Running agents, agent library (presets + custom), toggle on/off
+5. **Memory** — Knowledge graph visualizer, stats, timeline feed, filters
+6. **Meeting Notes** — Setup wizard, auto-generated summaries/actions/emails
+7. **Routines** — Preset + custom routines (Morning Briefing, EOD Digest, etc.)
+8. **Settings** — General, Privacy, Model & BYOK, Agents, Integrations, Subscription
+9. **Command Palette** (⌘+Space) — Global floating search/action palette
+10. **Agent Approval Toast** (L2) — Bottom-right approval cards with timeout
+11. **Focus Mode** — Full-screen single-task overlay
+12. **Daily Briefing** — Morning overlay with meetings, tasks, priority replies
+
+### Agent Presets
+- Meeting Closer (meeting end → notes + email draft)
+- Email Drafter (incoming email → reply draft)
+- Daily Briefer (morning summary)
+- Task Extractor (conversations → task list)
+- Pipe Builder (custom automation, Pro only)
+
+### Routine Presets
+- Morning Briefing (Daily 7:00, Popular)
+- End of Day Digest (Daily 18:00)
+- Weekly Review (Monday 6:00)
+- Agent Digest (Daily 20:00)
+- Communication Review (Sunday 19:00)
+- Monthly Review (1st of month, 7:00)
 
 ---
 
-## 8. Brand
+## 8. Integrations
 
-  Tone:         Powerful × Stealth × Precise
-  Background:   #080808
-  Accent gold:  #C8A96E
-  Typography:   Bebas Neue (headings) + DM Sans (body)
-  Radius:       0px (sharp, precise)
-  Motif:        Kamon (家紋) — geometric, Japanese, symbolic
+Gmail / Outlook, Google Calendar / Microsoft Calendar,
+Slack / Teams, Notion / Google Docs / Confluence,
+Asana / Linear / Jira, Browser extensions (Chrome / Safari),
+Computer Use (GUI automation) for legacy systems without APIs.
 
 ---
 
-## 9. Key Decisions (Already Made)
+## 9. Security & Privacy
 
-  App framework    → Tauri (Rust + React)         Lighter than Electron, proven by Screenpipe
-  Capture method   → Accessibility API first        Littlebird approach — lighter, more accurate
-  Cloud PC         → NOT in V1                      Over-engineered for ICP, inflates cost
-  BYOK             → Yes, always                    Trust + 90% margin + model flexibility
-  Trial length     → 7 days, no CC                  Memory needs 7 days to show real value
-  Pricing          → $49/mo annual, $62/mo monthly  Competitive with Zo Pro, above Littlebird
-  Mobile           → Query-only (React Native)      Capture is Mac-only; mobile = access layer
-  Platform         → macOS first                    Same as all competitors; Windows V2+
-  Tagline          → "Your work doesn't stop..."    Captures always-on agent value
+- Default models: Anthropic / OpenAI only
+- Data traceability: users see what data was sent where
+- App-level blacklist/whitelist
+- Local PII auto-masking
+- Audit logs standard
+- Enterprise: VPC isolation ready
+- BYOK users: self-responsible (explicit disclaimer)
+- Future: SSO, enterprise audit logs
 
 ---
 
-## 10. Out of V1 Scope
+## 10. Brand
+
+Tone: Powerful × Stealth × Precise
+Background: #0A0A0A
+Accent Gold: #C9A84C
+Fonts: Inter + Noto Sans JP (body) / JetBrains Mono (code)
+Radius: 4px–14px (rounded, not sharp)
+Motif: Kamon (家紋) — geometric, Japanese, symbolic
+
+---
+
+## 11. Key Decisions
+
+| Decision | Choice | Rationale |
+|----------|--------|-----------|
+| App framework | Tauri (Rust + React) | Lighter than Electron, proven by Screenpipe |
+| Capture method | Accessibility API first | Littlebird approach, accurate, low CPU |
+| Pricing | Free/$49/$99 three-tier | Free for acquisition, Standard for retention, Pro for power users |
+| BYOK | Pro only | Standard uses managed routing, Pro gets full control |
+| Model routing | Haiku for indexing, Sonnet for reasoning | Cost optimization |
+| Platform | macOS first | Same as all competitors; Windows V2+ |
+| Mobile | Query-only (React Native) | Capture is Mac-only |
+
+---
+
+## 12. Out of V1 Scope
 
 - Windows support (V2+)
-- Cloud PC / Linux VM (not our product)
+- Cloud PC / Linux VM
 - Custom domain hosting
 - Team features (V1.5)
 - Self-hosted option
-- API for third-party developers (V2+)
+- Third-party developer API (V2+)
 - Hardware / wearable
 
 ---

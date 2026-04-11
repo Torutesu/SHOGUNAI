@@ -53,7 +53,42 @@ impl Database {
             END;
 
             CREATE INDEX IF NOT EXISTS idx_captures_app ON captures(app_name);
-            CREATE INDEX IF NOT EXISTS idx_captures_time ON captures(captured_at);",
+            CREATE INDEX IF NOT EXISTS idx_captures_time ON captures(captured_at);
+
+            -- Knowledge Graph
+            CREATE TABLE IF NOT EXISTS knowledge_nodes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                type TEXT NOT NULL CHECK (type IN ('person', 'organization', 'project', 'task', 'document')),
+                name TEXT NOT NULL,
+                metadata TEXT DEFAULT '{}',
+                mention_count INTEGER DEFAULT 1,
+                first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+                last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(type, name)
+            );
+
+            CREATE TABLE IF NOT EXISTS knowledge_edges (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_id INTEGER NOT NULL REFERENCES knowledge_nodes(id) ON DELETE CASCADE,
+                target_id INTEGER NOT NULL REFERENCES knowledge_nodes(id) ON DELETE CASCADE,
+                relation TEXT NOT NULL,
+                weight REAL DEFAULT 1.0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
+            CREATE TABLE IF NOT EXISTS focus_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_name TEXT NOT NULL,
+                context_note TEXT,
+                started_at TEXT NOT NULL DEFAULT (datetime('now')),
+                completed_at TEXT,
+                duration_seconds INTEGER
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_kn_type ON knowledge_nodes(type);
+            CREATE INDEX IF NOT EXISTS idx_kn_name ON knowledge_nodes(name);
+            CREATE INDEX IF NOT EXISTS idx_ke_source ON knowledge_edges(source_id);
+            CREATE INDEX IF NOT EXISTS idx_ke_target ON knowledge_edges(target_id);",
         )?;
 
         log::info!("Database initialized at {:?}", db_path);
@@ -200,6 +235,119 @@ impl Database {
             })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(captures)
+    }
+
+    // ── Knowledge Graph ──
+
+    /// Upsert a knowledge node. If it exists, increment mention_count and update last_seen_at.
+    pub fn upsert_knowledge_node(
+        &self,
+        node_type: &str,
+        name: &str,
+    ) -> Result<i64, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO knowledge_nodes (type, name)
+             VALUES (?1, ?2)
+             ON CONFLICT(type, name) DO UPDATE SET
+               mention_count = mention_count + 1,
+               last_seen_at = datetime('now')",
+            params![node_type, name],
+        )?;
+        let id = conn.query_row(
+            "SELECT id FROM knowledge_nodes WHERE type = ?1 AND name = ?2",
+            params![node_type, name],
+            |row| row.get(0),
+        )?;
+        Ok(id)
+    }
+
+    pub fn add_knowledge_edge(
+        &self,
+        source_id: i64,
+        target_id: i64,
+        relation: &str,
+    ) -> Result<(), rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO knowledge_edges (source_id, target_id, relation) VALUES (?1, ?2, ?3)",
+            params![source_id, target_id, relation],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_knowledge_nodes(
+        &self,
+        node_type: Option<&str>,
+        limit: i64,
+    ) -> Result<Vec<(i64, String, String, i64, String)>, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let (sql, params_vec): (String, Vec<Box<dyn rusqlite::types::ToSql>>) = if let Some(t) = node_type {
+            (
+                "SELECT id, type, name, mention_count, last_seen_at FROM knowledge_nodes WHERE type = ?1 ORDER BY last_seen_at DESC LIMIT ?2".to_string(),
+                vec![Box::new(t.to_string()), Box::new(limit)],
+            )
+        } else {
+            (
+                "SELECT id, type, name, mention_count, last_seen_at FROM knowledge_nodes ORDER BY last_seen_at DESC LIMIT ?1".to_string(),
+                vec![Box::new(limit)],
+            )
+        };
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(params_vec), |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, String>(4)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn get_knowledge_stats(&self) -> Result<(i64, i64, i64), rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let total: i64 = conn.query_row("SELECT COUNT(*) FROM knowledge_nodes", [], |r| r.get(0))?;
+        let people: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM knowledge_nodes WHERE type = 'person'",
+            [],
+            |r| r.get(0),
+        )?;
+        let projects: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM knowledge_nodes WHERE type = 'project'",
+            [],
+            |r| r.get(0),
+        )?;
+        Ok((total, people, projects))
+    }
+
+    // ── Focus Sessions ──
+
+    pub fn start_focus_session(
+        &self,
+        task_name: &str,
+        context_note: Option<&str>,
+    ) -> Result<i64, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO focus_sessions (task_name, context_note) VALUES (?1, ?2)",
+            params![task_name, context_note],
+        )?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    pub fn complete_focus_session(&self, id: i64) -> Result<(), rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE focus_sessions SET completed_at = datetime('now'),
+             duration_seconds = CAST((julianday(datetime('now')) - julianday(started_at)) * 86400 AS INTEGER)
+             WHERE id = ?1",
+            params![id],
+        )?;
+        Ok(())
     }
 }
 

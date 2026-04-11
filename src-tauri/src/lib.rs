@@ -182,6 +182,10 @@ pub fn run() {
             commands::get_google_oauth_url,
             commands::handle_oauth_callback,
             commands::try_restore_session,
+            commands::get_knowledge_stats,
+            commands::get_knowledge_nodes,
+            commands::start_focus_session,
+            commands::complete_focus_session,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

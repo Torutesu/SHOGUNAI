@@ -1,18 +1,21 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { LanguageToggle } from "./i18n";
-import Sidebar from "./components/Sidebar";
-import ChatPage from "./components/ChatPage";
+import Sidebar, { type Page as SidebarPage } from "./components/Sidebar";
+import HomePage from "./components/HomePage";
 import SearchBar from "./components/SearchBar";
 import CaptureList from "./components/CaptureList";
 import CaptureDetail from "./components/CaptureDetail";
 import MeetingNotesPage from "./components/MeetingNotesPage";
 import AgentsPage from "./components/AgentsPage";
+import MemoryPage from "./components/MemoryPage";
+import RoutinesPage from "./components/RoutinesPage";
 import SettingsPage from "./components/SettingsPage";
+import CommandPalette from "./components/CommandPalette";
 import OnboardingScreen from "./components/OnboardingScreen";
 import AuthScreen from "./components/AuthScreen";
 
-type Page = "auth" | "chat" | "search" | "meetings" | "agents" | "settings" | "detail" | "onboarding";
+type Page = "auth" | "thread" | "search" | "agents" | "memory" | "meetings" | "routines" | "settings" | "detail" | "onboarding";
 
 interface Capture {
   id: number;
@@ -29,17 +32,16 @@ interface AuthState {
 }
 
 function App() {
-  const [page, setPage] = useState<Page>("chat");
+  const [page, setPage] = useState<Page>("thread");
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [query, setQuery] = useState("");
   const [captures, setCaptures] = useState<Capture[]>([]);
   const [selectedCapture, setSelectedCapture] = useState<Capture | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
-  const [captureCount, setCaptureCount] = useState(0);
-  const [accessibilityGranted, setAccessibilityGranted] = useState(true);
   const [initialized, setInitialized] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const PAGE_SIZE = 50;
 
@@ -67,17 +69,18 @@ function App() {
       });
 
     function checkAccessibility() {
-      invoke<boolean>("check_accessibility").then((granted) => {
-        setAccessibilityGranted(granted);
-        setPage(granted ? "chat" : "onboarding");
-        setInitialized(true);
-      }).catch(() => {
-        setPage("onboarding");
-        setInitialized(true);
-      });
+      invoke<boolean>("check_accessibility")
+        .then((granted) => {
+          setPage(granted ? "thread" : "onboarding");
+          setInitialized(true);
+        })
+        .catch(() => {
+          setPage("onboarding");
+          setInitialized(true);
+        });
     }
 
-    // Global shortcuts
+    // Global shortcut
     import("@tauri-apps/plugin-global-shortcut")
       .then(({ register }) => {
         import("@tauri-apps/api/webviewWindow").then(({ getCurrentWebviewWindow }) => {
@@ -94,27 +97,34 @@ function App() {
   // Keyboard shortcuts
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.metaKey && e.key === "k") {
+      // Command palette: ⌘+Space or ⌘+K
+      if (e.metaKey && (e.key === " " || e.key === "k")) {
         e.preventDefault();
-        setPage("search");
-        setTimeout(() => searchInputRef.current?.focus(), 50);
+        if (e.key === " ") {
+          setCommandPaletteOpen((v) => !v);
+        } else {
+          setPage("search");
+          setTimeout(() => searchInputRef.current?.focus(), 50);
+        }
       }
       if (e.metaKey && e.key === ",") {
         e.preventDefault();
         setPage("settings");
       }
       if (e.key === "Escape") {
-        if (page === "detail") {
+        if (commandPaletteOpen) {
+          setCommandPaletteOpen(false);
+        } else if (page === "detail") {
           setPage("search");
           setSelectedCapture(null);
-        } else if (page === "settings" || page === "agents" || page === "meetings") {
-          setPage("chat");
+        } else if (page === "settings" || page === "agents" || page === "meetings" || page === "memory" || page === "routines") {
+          setPage("thread");
         }
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [page]);
+  }, [page, commandPaletteOpen]);
 
   // Search
   const search = useCallback(async (q: string, append = false) => {
@@ -176,7 +186,6 @@ function App() {
     if (!initialized) return;
     const refresh = () => {
       invoke<boolean>("get_capture_status").then(setIsCapturing).catch(() => {});
-      invoke<number>("get_capture_count").then(setCaptureCount).catch(() => {});
     };
     refresh();
     const interval = setInterval(refresh, 3000);
@@ -185,20 +194,24 @@ function App() {
 
   const handleAuth = (state: AuthState) => {
     setAuthState(state);
-    invoke<boolean>("check_accessibility").then((granted) => {
-      setAccessibilityGranted(granted);
-      setPage(granted ? "chat" : "onboarding");
-      setInitialized(true);
-    });
+    invoke<boolean>("check_accessibility")
+      .then((granted) => {
+        setPage(granted ? "thread" : "onboarding");
+        setInitialized(true);
+      })
+      .catch(() => {
+        setPage("onboarding");
+        setInitialized(true);
+      });
   };
 
   const handleSignOut = async () => {
-    await invoke("sign_out");
+    try { await invoke("sign_out"); } catch { /* ignore */ }
     setAuthState({ is_authenticated: false, user_id: null, email: null });
     setPage("auth");
   };
 
-  // Auth screen (no sidebar)
+  // Auth screen
   if (page === "auth" || !authState?.is_authenticated) {
     return (
       <>
@@ -208,15 +221,15 @@ function App() {
     );
   }
 
-  // Onboarding (no sidebar)
+  // Onboarding
   if (page === "onboarding") {
     return (
       <>
         <OnboardingScreen
           onContinue={() => {
-            setPage("chat");
+            setPage("thread");
             setInitialized(true);
-            invoke<boolean>("check_accessibility").then(setAccessibilityGranted);
+            invoke<boolean>("check_accessibility").catch(() => {});
           }}
         />
         <LanguageToggle />
@@ -224,23 +237,22 @@ function App() {
     );
   }
 
-  // Main app with sidebar
+  // Main app
   return (
-    <div className="flex h-full" style={{ background: "var(--bg-primary)" }}>
+    <div className="flex h-full" style={{ background: "var(--bg-base)" }}>
       <Sidebar
-        currentPage={page as "chat" | "search" | "meetings" | "agents" | "settings"}
+        currentPage={page as SidebarPage}
         onNavigate={(p) => {
           setPage(p);
           setSelectedCapture(null);
         }}
-        captureCount={captureCount}
         isCapturing={isCapturing}
         email={authState.email}
         onSignOut={handleSignOut}
       />
 
       <main className="flex-1 flex flex-col overflow-hidden">
-        {page === "chat" && <ChatPage />}
+        {page === "thread" && <HomePage />}
 
         {page === "search" && !selectedCapture && (
           <>
@@ -274,18 +286,23 @@ function App() {
           />
         )}
 
+        {page === "agents" && <AgentsPage onBack={() => setPage("thread")} />}
+        {page === "memory" && <MemoryPage />}
         {page === "meetings" && <MeetingNotesPage />}
-
-        {page === "agents" && <AgentsPage onBack={() => setPage("chat")} />}
+        {page === "routines" && <RoutinesPage />}
 
         {page === "settings" && (
           <SettingsPage
-            onBack={() => setPage("chat")}
+            onBack={() => setPage("thread")}
             email={authState.email}
             onSignOut={handleSignOut}
           />
         )}
       </main>
+
+      {/* Command Palette overlay */}
+      <CommandPalette open={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
+
       <LanguageToggle />
     </div>
   );
