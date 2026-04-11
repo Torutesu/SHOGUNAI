@@ -411,3 +411,11 @@ pub fn stop_meeting_recording(state: State<AppState>) -> Result<serde_json::Valu
         "segments": transcript.segments,
     }))
 }
+
+#[tauri::command]
+pub fn get_meeting_status(state: State<AppState>) -> serde_json::Value {
+    serde_json::json!({
+        "meeting_detected": state.audio_engine.is_meeting_detected(),
+        "recording": state.audio_engine.is_recording(),
+    })
+}

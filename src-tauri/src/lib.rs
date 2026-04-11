@@ -85,6 +85,9 @@ pub fn run() {
             let auth_manager = Arc::new(AuthManager::new());
             let audio_engine = Arc::new(AudioEngine::new());
 
+            // Start background meeting monitor (auto-detect Zoom/Meet/Teams)
+            audio_engine.start_meeting_monitor();
+
             // Configure auth from env (will be overridden by frontend)
             if let (Ok(url), Ok(key)) = (
                 std::env::var("SUPABASE_URL"),
@@ -200,6 +203,7 @@ pub fn run() {
             commands::complete_focus_session,
             commands::start_meeting_recording,
             commands::stop_meeting_recording,
+            commands::get_meeting_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

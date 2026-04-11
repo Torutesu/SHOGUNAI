@@ -1,6 +1,5 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import { useI18n } from "../i18n";
 
 interface MeetingNote {
@@ -45,10 +44,37 @@ function MeetingNotesPage() {
   const [processing, setProcessing] = useState(false);
   const [_setupStep, setSetupStep] = useState(2);
   const [liveTranscript, setLiveTranscript] = useState("");
+  const [micGranted, setMicGranted] = useState(() => {
+    try { return localStorage.getItem("shogun_mic_granted") === "true"; } catch { return false; }
+  });
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recognitionRef = useRef<any>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+
+  // Poll for meeting detection from Tauri backend
+  const [autoDetected, setAutoDetected] = useState(false);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      invoke<{ meeting_detected: boolean; recording: boolean }>("get_meeting_status")
+        .then((status) => {
+          if (status.meeting_detected && !recording && view === "list" && !autoDetected) {
+            setAutoDetected(true);
+          }
+        })
+        .catch(() => {});
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [recording, view, autoDetected]);
+
+  // When auto-detected, trigger recording
+  useEffect(() => {
+    if (autoDetected && !recording && view === "list") {
+      setAutoDetected(false);
+      startRecording();
+    }
+  }, [autoDetected]);
 
   const formatDuration = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -65,10 +91,15 @@ function MeetingNotesPage() {
     setError(null);
     setLiveTranscript("");
 
-    // Request microphone access
+    // Request microphone access (browser remembers permission, but we track it too)
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Mark mic as granted so we don't show setup prompts again
+      if (!micGranted) {
+        setMicGranted(true);
+        try { localStorage.setItem("shogun_mic_granted", "true"); } catch {}
+      }
     } catch {
       setError("Microphone access denied. Please allow microphone access in System Preferences.");
       return;
@@ -1097,7 +1128,7 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
                   </button>
                   <button
                     onClick={() => {
-                      shellOpen("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars").catch(() => {});
+                      import("@tauri-apps/plugin-shell").then(({ open }) => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")).catch(() => {});
                       setSetupStep(3);
                     }}
                     style={{
