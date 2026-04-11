@@ -217,7 +217,40 @@ function SettingsPage({
   useEffect(() => { lsSet("shogun_show_app_in", showAppIn); }, [showAppIn]);
 
   /* ── Persist Appearance + apply font size ── */
-  useEffect(() => { lsSet("shogun_color_mode", colorMode); }, [colorMode]);
+  useEffect(() => {
+    lsSet("shogun_color_mode", colorMode);
+    const root = document.documentElement;
+    const effectiveMode = colorMode === "system"
+      ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+      : colorMode;
+    if (effectiveMode === "light") {
+      root.style.setProperty("--bg-base", "#F5F5F0");
+      root.style.setProperty("--bg-surface", "#FFFFFF");
+      root.style.setProperty("--bg-surface-alt", "#F0EDE8");
+      root.style.setProperty("--bg-input", "#F8F8F6");
+      root.style.setProperty("--border", "#E0DDD8");
+      root.style.setProperty("--border-subtle", "#EAE7E2");
+      root.style.setProperty("--text-primary", "#1A1A1A");
+      root.style.setProperty("--text-secondary", "#6B6560");
+      root.style.setProperty("--text-disabled", "#B0ADA8");
+      root.style.setProperty("--shadow-sm", "0 1px 3px rgba(0,0,0,0.08)");
+      root.style.setProperty("--shadow-md", "0 4px 16px rgba(0,0,0,0.1)");
+      root.style.setProperty("--shadow-lg", "0 12px 40px rgba(0,0,0,0.12)");
+    } else {
+      root.style.setProperty("--bg-base", "#0A0A0A");
+      root.style.setProperty("--bg-surface", "#111111");
+      root.style.setProperty("--bg-surface-alt", "#1A1A1A");
+      root.style.setProperty("--bg-input", "#161616");
+      root.style.setProperty("--border", "#2A2A2A");
+      root.style.setProperty("--border-subtle", "#1F1F1F");
+      root.style.setProperty("--text-primary", "#F0EDE8");
+      root.style.setProperty("--text-secondary", "#8A8580");
+      root.style.setProperty("--text-disabled", "#3D3B38");
+      root.style.setProperty("--shadow-sm", "0 1px 3px rgba(0,0,0,0.6)");
+      root.style.setProperty("--shadow-md", "0 4px 16px rgba(0,0,0,0.7)");
+      root.style.setProperty("--shadow-lg", "0 12px 40px rgba(0,0,0,0.8)");
+    }
+  }, [colorMode]);
   useEffect(() => { lsSet("shogun_extra_wide_chat", String(extraWideChat)); }, [extraWideChat]);
   useEffect(() => {
     lsSet("shogun_font_size", fontSize);
