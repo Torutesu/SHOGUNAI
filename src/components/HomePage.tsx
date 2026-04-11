@@ -837,7 +837,47 @@ export default function HomePage({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, streamingContent]);
 
-  const getContext = useCallback(async (): Promise<string> => {
+  // Web search for Deep Research
+  const webSearch = useCallback(async (query: string): Promise<string> => {
+    try {
+      // Use Google Custom Search API if available, otherwise use a proxy
+      const googleApiKey = chatSettings?.provider === "google" ? chatSettings.apiKey : null;
+
+      if (googleApiKey) {
+        // Use Gemini's grounding — already handled in the API call
+        // For non-Gemini providers, do a separate search
+        return "";
+      }
+
+      // Fallback: Use DuckDuckGo instant answer API (no key needed, CORS-friendly via proxy)
+      // Or construct search context from the query itself
+      const searchResp = await fetch(
+        `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`
+      ).catch(() => null);
+
+      if (searchResp?.ok) {
+        const data = await searchResp.json();
+        let searchContext = "";
+        if (data.Abstract) {
+          searchContext += `**${data.Heading}**: ${data.Abstract}\n(Source: ${data.AbstractSource})\n\n`;
+        }
+        if (data.RelatedTopics?.length) {
+          searchContext += "**Related information:**\n";
+          for (const topic of data.RelatedTopics.slice(0, 5)) {
+            if (topic.Text) {
+              searchContext += `- ${topic.Text}\n`;
+            }
+          }
+        }
+        return searchContext;
+      }
+      return "";
+    } catch {
+      return "";
+    }
+  }, [chatSettings]);
+
+  const getContext = useCallback(async (userMessage?: string): Promise<string> => {
     try {
       const limit = deepResearch ? 50 : 30;
       const contentLen = deepResearch ? 500 : 300;
@@ -866,6 +906,15 @@ export default function HomePage({
         result += entries.slice(0, 10).join("\n---\n");
         result += "\n";
       }
+
+      // Deep Research: add web search results
+      if (deepResearch && userMessage) {
+        const webResults = await webSearch(userMessage);
+        if (webResults) {
+          result += "\n\n## Web Search Results\n" + webResults;
+        }
+      }
+
       return result;
     } catch {
       return "";
@@ -894,7 +943,7 @@ export default function HomePage({
     }
 
     try {
-      const context = await getContext();
+      const context = await getContext(text);
       const response = await callLLMStreaming(text, context, messages);
       const finalMessages = [
         ...newMessages,
@@ -933,10 +982,17 @@ export default function HomePage({
 
     const deepResearchBlock = deepResearch
       ? `\n[DEEP RESEARCH MODE ACTIVE]
-You are conducting thorough, comprehensive research. Use ALL available Work Memory context.
-Structure your response with clear headers (##), bullet points, tables where appropriate.
-Cross-reference multiple sources from the user's memory. Provide citations to specific apps/documents when possible.
-Be exhaustive — this is not a quick answer, it's a deep analysis.\n`
+You are conducting thorough, comprehensive research combining the user's Work Memory AND web search results.
+
+Instructions for Deep Research:
+1. **Combine sources**: Cross-reference Work Memory (user's screen captures) with web search results to provide the most complete answer.
+2. **Structure clearly**: Use headers (##), bullet points, numbered lists, and tables.
+3. **Cite sources**: Reference specific apps/documents from memory AND web sources.
+4. **Be exhaustive**: Cover all angles — background, current state, implications, next steps.
+5. **Connect dots**: Link what the user has been working on with relevant external information.
+6. **Provide actionable insights**: Don't just summarize — recommend specific actions.
+7. **Include recent data**: If web search results include recent news or updates, highlight them.
+\n`
       : "";
 
     const systemPrompt = `You are SHOGUN — an AI-native personal OS assistant. You have complete access to the user's Work Memory: everything they've seen on their screen, every app they've used, every document they've read, every conversation they've had.
