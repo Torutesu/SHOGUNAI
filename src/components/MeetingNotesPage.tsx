@@ -980,6 +980,10 @@ function MeetingNotesPage() {
                     {t("meetings.skip")}
                   </button>
                   <button
+                    onClick={() => {
+                      import("@tauri-apps/plugin-shell").then(({ open }) => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")).catch(() => {});
+                      setSetupStep(3);
+                    }}
                     style={{
                       fontSize: "var(--size-sm)",
                       padding: "6px 14px",

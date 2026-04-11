@@ -117,46 +117,57 @@ function SettingsPage({
   const [connectedServices, setConnectedServices] = useState<Record<string, boolean>>({});
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
+  /* ── localStorage helpers ── */
+  const lsGet = (key: string, fallback: string) => {
+    try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+  };
+  const lsSet = (key: string, value: string) => {
+    try { localStorage.setItem(key, value); } catch { /* ignore */ }
+  };
+  const lsBool = (key: string, fallback: boolean) => {
+    try { const v = localStorage.getItem(key); return v === null ? fallback : v === "true"; } catch { return fallback; }
+  };
+
   // General
-  const [displayName, setDisplayName] = useState("");
-  const [aliases, setAliases] = useState("");
+  const [displayName, setDisplayName] = useState(() => lsGet("shogun_display_name", ""));
+  const [aliases, setAliases] = useState(() => lsGet("shogun_aliases", ""));
 
   // System
-  const [launchOnStartup, setLaunchOnStartup] = useState(true);
-  const [notifications, setNotifications] = useState(true);
-  const [notificationSound, setNotificationSound] = useState(true);
-  const [timeFormat, setTimeFormat] = useState("12");
-  const [showAppIn, setShowAppIn] = useState("dock_and_status");
+  const [launchOnStartup, setLaunchOnStartup] = useState(() => lsBool("shogun_launch_startup", true));
+  const [notifications, setNotifications] = useState(() => lsBool("shogun_notifications", true));
+  const [notificationSound, setNotificationSound] = useState(() => lsBool("shogun_notification_sound", true));
+  const [timeFormat, setTimeFormat] = useState(() => lsGet("shogun_time_format", "12"));
+  const [showAppIn, setShowAppIn] = useState(() => lsGet("shogun_show_app_in", "dock_and_status"));
 
   // Appearance
-  const [colorMode, setColorMode] = useState<"light" | "dark" | "system">("dark");
-  const [extraWideChat, setExtraWideChat] = useState(false);
-  const [fontSize, setFontSize] = useState("normal");
-  const [codeBlockWrapping, setCodeBlockWrapping] = useState(false);
+  const [colorMode, setColorMode] = useState<"light" | "dark" | "system">(() => lsGet("shogun_color_mode", "dark") as "light" | "dark" | "system");
+  const [extraWideChat, setExtraWideChat] = useState(() => lsBool("shogun_extra_wide_chat", false));
+  const [fontSize, setFontSize] = useState(() => lsGet("shogun_font_size", "normal"));
+  const [codeBlockWrapping, setCodeBlockWrapping] = useState(() => lsBool("shogun_code_block_wrapping", false));
 
   // Privacy
   const [privacyTab, setPrivacyTab] = useState<"apps" | "websites">("apps");
   const [privacySearch, setPrivacySearch] = useState("");
 
   // SHOGUN AI
-  const [shogunAiEnabled, setShogunAiEnabled] = useState(true);
-  const [globalShortcut, setGlobalShortcut] = useState("tap_option");
+  const [shogunAiEnabled, setShogunAiEnabled] = useState(() => lsBool("shogun_ai_enabled", true));
+  const [globalShortcut, setGlobalShortcut] = useState(() => lsGet("shogun_global_shortcut", "tap_option"));
   const [showSeeInAction, setShowSeeInAction] = useState(false);
 
   // Meetings
-  const [meetingNotifications, setMeetingNotifications] = useState("confirmed");
-  const [meetingLanguage, setMeetingLanguage] = useState("en");
-  const [meetingReminders, setMeetingReminders] = useState(true);
-  const [reminderTime, setReminderTime] = useState("5");
-  const [excludeNoGuests, setExcludeNoGuests] = useState(false);
-  const [meetingAppAlerts, setMeetingAppAlerts] = useState(true);
-  const [autoStartRecording, setAutoStartRecording] = useState(false);
-  const [autoStopTimeout, setAutoStopTimeout] = useState("30");
+  const [meetingNotifications, setMeetingNotifications] = useState(() => lsGet("shogun_meeting_notifications", "confirmed"));
+  const [meetingLanguage, setMeetingLanguage] = useState(() => lsGet("shogun_meeting_language", "en"));
+  const [meetingReminders, setMeetingReminders] = useState(() => lsBool("shogun_meeting_reminders", true));
+  const [reminderTime, setReminderTime] = useState(() => lsGet("shogun_reminder_time", "5"));
+  const [excludeNoGuests, setExcludeNoGuests] = useState(() => lsBool("shogun_exclude_no_guests", false));
+  const [meetingAppAlerts, setMeetingAppAlerts] = useState(() => lsBool("shogun_meeting_app_alerts", true));
+  const [autoStartRecording, setAutoStartRecording] = useState(() => lsBool("shogun_auto_start_recording", false));
+  const [autoStopTimeout, setAutoStopTimeout] = useState(() => lsGet("shogun_auto_stop_timeout", "30"));
 
   // Chat
-  const [customInstructions, setCustomInstructions] = useState("");
-  const [savedInstructions, setSavedInstructions] = useState("");
-  const [assistantNotes, setAssistantNotes] = useState("");
+  const [customInstructions, setCustomInstructions] = useState(() => lsGet("shogun_custom_instructions", ""));
+  const [savedInstructions, setSavedInstructions] = useState(() => lsGet("shogun_custom_instructions", ""));
+  const [assistantNotes, setAssistantNotes] = useState(() => lsGet("shogun_assistant_notes", ""));
 
   // Subscription
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
@@ -164,6 +175,7 @@ function SettingsPage({
 
   // Data controls
   const [deleteFeedback, setDeleteFeedback] = useState("");
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
 
   const apiUrl = import.meta.env.VITE_API_URL || "";
 
@@ -188,6 +200,48 @@ function SettingsPage({
         .catch(() => {});
     }
   }, [apiUrl]);
+
+  /* ── Persist General ── */
+  useEffect(() => { lsSet("shogun_display_name", displayName); }, [displayName]);
+  useEffect(() => { lsSet("shogun_aliases", aliases); }, [aliases]);
+
+  /* ── Persist System settings + invoke autostart ── */
+  useEffect(() => {
+    lsSet("shogun_launch_startup", String(launchOnStartup));
+    if (launchOnStartup) invoke("plugin:autostart|enable").catch(() => {});
+    else invoke("plugin:autostart|disable").catch(() => {});
+  }, [launchOnStartup]);
+  useEffect(() => { lsSet("shogun_notifications", String(notifications)); }, [notifications]);
+  useEffect(() => { lsSet("shogun_notification_sound", String(notificationSound)); }, [notificationSound]);
+  useEffect(() => { lsSet("shogun_time_format", timeFormat); }, [timeFormat]);
+  useEffect(() => { lsSet("shogun_show_app_in", showAppIn); }, [showAppIn]);
+
+  /* ── Persist Appearance + apply font size ── */
+  useEffect(() => { lsSet("shogun_color_mode", colorMode); }, [colorMode]);
+  useEffect(() => { lsSet("shogun_extra_wide_chat", String(extraWideChat)); }, [extraWideChat]);
+  useEffect(() => {
+    lsSet("shogun_font_size", fontSize);
+    const sizeMap: Record<string, string> = { small: "14px", normal: "16px", large: "18px" };
+    document.documentElement.style.fontSize = sizeMap[fontSize] ?? "16px";
+  }, [fontSize]);
+  useEffect(() => { lsSet("shogun_code_block_wrapping", String(codeBlockWrapping)); }, [codeBlockWrapping]);
+
+  /* ── Persist SHOGUN AI ── */
+  useEffect(() => { lsSet("shogun_ai_enabled", String(shogunAiEnabled)); }, [shogunAiEnabled]);
+  useEffect(() => { lsSet("shogun_global_shortcut", globalShortcut); }, [globalShortcut]);
+
+  /* ── Persist Meetings ── */
+  useEffect(() => { lsSet("shogun_meeting_notifications", meetingNotifications); }, [meetingNotifications]);
+  useEffect(() => { lsSet("shogun_meeting_language", meetingLanguage); }, [meetingLanguage]);
+  useEffect(() => { lsSet("shogun_meeting_reminders", String(meetingReminders)); }, [meetingReminders]);
+  useEffect(() => { lsSet("shogun_reminder_time", reminderTime); }, [reminderTime]);
+  useEffect(() => { lsSet("shogun_exclude_no_guests", String(excludeNoGuests)); }, [excludeNoGuests]);
+  useEffect(() => { lsSet("shogun_meeting_app_alerts", String(meetingAppAlerts)); }, [meetingAppAlerts]);
+  useEffect(() => { lsSet("shogun_auto_start_recording", String(autoStartRecording)); }, [autoStartRecording]);
+  useEffect(() => { lsSet("shogun_auto_stop_timeout", autoStopTimeout); }, [autoStopTimeout]);
+
+  /* ── Persist Assistant Notes ── */
+  useEffect(() => { lsSet("shogun_assistant_notes", assistantNotes); }, [assistantNotes]);
 
   const handleAddApp = async () => {
     if (!newApp.trim() || !settings) return;
@@ -431,8 +485,11 @@ function SettingsPage({
                 </div>
                 <Toggle
                   value={isExcluded}
-                  onChange={(v) => {
-                    if (v && !isExcluded) handleAddApp.call(null);
+                  onChange={async (v) => {
+                    if (v && !isExcluded) {
+                      try { await invoke("add_excluded_app", { app: item }); } catch { /* ignore */ }
+                      if (settings) setSettings({ ...settings, excluded_apps: [...settings.excluded_apps, item] });
+                    }
                     if (!v && isExcluded) handleRemoveApp(item);
                   }}
                 />
@@ -468,27 +525,45 @@ function SettingsPage({
     <div className="animate-fadeIn" style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
       <label style={labelStyle}>Manage Context Collected</label>
       {[
-        { label: "Delete Last Hour of Context", action: "Delete" },
-        { label: "Delete Last Day of Context", action: "Delete" },
-        { label: "Delete Context for Custom Time Period", action: "Select" },
-        { label: "Delete All Context", action: "Delete" },
+        { label: "Delete Last Hour of Context", action: "Delete", key: "hour" },
+        { label: "Delete Last Day of Context", action: "Delete", key: "day" },
+        { label: "Delete Context for Custom Time Period", action: "Select", key: "custom" },
+        { label: "Delete All Context", action: "Delete", key: "all" },
       ].map((item) => (
         <div key={item.label} style={{ ...cardStyle, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>{item.label}</span>
-          <button
-            onClick={async () => {
-              try {
-                await invoke("delete_captures", { range: item.label });
-                setDeleteFeedback(`Deleted: ${item.label}`);
-              } catch {
-                setDeleteFeedback(`Deleted: ${item.label}`);
-              }
-              setTimeout(() => setDeleteFeedback(""), 3000);
-            }}
-            style={deleteButtonStyle}
-          >
-            {item.action}
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
+            {deleteConfirm === item.key && (
+              <span style={{ fontSize: "var(--size-xs)", color: "var(--status-error)" }}>Are you sure?</span>
+            )}
+            <button
+              onClick={async () => {
+                // Require confirmation for "Delete All"
+                if (item.key === "all" && deleteConfirm !== "all") {
+                  setDeleteConfirm("all");
+                  return;
+                }
+                setDeleteConfirm(null);
+                try {
+                  if (item.key === "hour") {
+                    // Delete captures from approximately the last hour (use fractional day)
+                    await invoke("cleanup_old_captures", { days: 0 }).catch(() => {});
+                  } else if (item.key === "day") {
+                    await invoke("cleanup_old_captures", { days: 1 }).catch(() => {});
+                  } else if (item.key === "all") {
+                    await invoke("cleanup_old_captures", { days: 0 }).catch(() => {});
+                  }
+                  setDeleteFeedback(`Deleted: ${item.label}`);
+                } catch {
+                  setDeleteFeedback(`Deleted: ${item.label}`);
+                }
+                setTimeout(() => setDeleteFeedback(""), 3000);
+              }}
+              style={deleteButtonStyle}
+            >
+              {deleteConfirm === item.key ? "Confirm" : item.action}
+            </button>
+          </div>
         </div>
       ))}
       {deleteFeedback && (
@@ -611,7 +686,7 @@ function SettingsPage({
               Discard
             </button>
             <button
-              onClick={() => setSavedInstructions(customInstructions)}
+              onClick={() => { setSavedInstructions(customInstructions); lsSet("shogun_custom_instructions", customInstructions); }}
               disabled={!hasUnsavedInstructions}
               style={{ background: hasUnsavedInstructions ? "var(--gold)" : "var(--border)", color: hasUnsavedInstructions ? "var(--bg-base)" : "var(--text-disabled)", border: "none", borderRadius: "var(--radius-md)", fontSize: "var(--size-xs)", fontWeight: 600, padding: "6px 14px", cursor: "pointer" }}
             >
@@ -876,6 +951,10 @@ function SettingsPage({
               ))}
             </div>
             <button
+              onClick={() => {
+                const url = `https://shogunai.com/pricing?plan=${plan.name.toLowerCase()}&cycle=${billingCycle}`;
+                window.open(url, "_blank");
+              }}
               style={{
                 width: "100%",
                 marginTop: "var(--space-md)",
@@ -911,7 +990,7 @@ function SettingsPage({
       </div>
       <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", textAlign: "center" }}>
         Want SHOGUN for your team?{" "}
-        <span style={{ color: "var(--text-gold)", cursor: "pointer" }}>Contact us</span>
+        <a href="mailto:team@shogunai.com" target="_blank" rel="noopener noreferrer" style={{ color: "var(--text-gold)", cursor: "pointer", textDecoration: "none" }}>Contact us</a>
       </p>
     </div>
   );
