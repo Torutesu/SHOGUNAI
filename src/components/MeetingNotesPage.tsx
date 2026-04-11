@@ -16,6 +16,21 @@ interface MeetingNote {
 type View = "list" | "recording" | "detail";
 type Tab = "note" | "summary" | "transcript";
 
+/* ── Shared icon-button style ── */
+const iconBtnStyle: React.CSSProperties = {
+  width: 28,
+  height: 28,
+  borderRadius: "var(--radius-md)",
+  border: "1px solid var(--border)",
+  background: "transparent",
+  color: "var(--text-secondary)",
+  cursor: "pointer",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  transition: "var(--transition-fast)",
+};
+
 function MeetingNotesPage() {
   const { t } = useI18n();
   const [view, setView] = useState<View>("list");
@@ -122,12 +137,13 @@ function MeetingNotesPage() {
   // ── Shared: Tab row ──
   const TabRow = () => (
     <div
-      className="flex items-center gap-1"
       style={{
-        padding: "var(--space-xs)",
+        padding: "3px",
         borderRadius: "var(--radius-full)",
         background: "var(--bg-base)",
         display: "inline-flex",
+        alignItems: "center",
+        gap: 2,
       }}
     >
       {(["note", "summary", "transcript"] as Tab[]).map((tab) => (
@@ -135,8 +151,8 @@ function MeetingNotesPage() {
           key={tab}
           onClick={() => setActiveTab(tab)}
           style={{
-            padding: "6px 16px",
-            fontSize: "var(--size-sm)",
+            padding: "4px 12px",
+            fontSize: "var(--size-xs)",
             fontWeight: 500,
             borderRadius: "var(--radius-full)",
             border: "none",
@@ -148,6 +164,7 @@ function MeetingNotesPage() {
               activeTab === tab
                 ? "var(--text-primary)"
                 : "var(--text-secondary)",
+            lineHeight: 1.4,
           }}
         >
           {tab === "note"
@@ -162,23 +179,12 @@ function MeetingNotesPage() {
 
   // ── Shared: Header icons ──
   const HeaderIcons = () => (
-    <div className="flex items-center gap-2">
+    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
       {/* Copy */}
-      <button
-        className="flex items-center justify-center transition-opacity hover:opacity-70"
-        style={{
-          width: 32,
-          height: 32,
-          borderRadius: "var(--radius-md)",
-          border: "1px solid var(--border)",
-          background: "transparent",
-          color: "var(--text-secondary)",
-          cursor: "pointer",
-        }}
-      >
+      <button style={iconBtnStyle}>
         <svg
-          width="14"
-          height="14"
+          width="13"
+          height="13"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -191,21 +197,10 @@ function MeetingNotesPage() {
         </svg>
       </button>
       {/* Share */}
-      <button
-        className="flex items-center justify-center transition-opacity hover:opacity-70"
-        style={{
-          width: 32,
-          height: 32,
-          borderRadius: "var(--radius-md)",
-          border: "1px solid var(--border)",
-          background: "transparent",
-          color: "var(--text-secondary)",
-          cursor: "pointer",
-        }}
-      >
+      <button style={iconBtnStyle}>
         <svg
-          width="14"
-          height="14"
+          width="13"
+          height="13"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -219,21 +214,10 @@ function MeetingNotesPage() {
         </svg>
       </button>
       {/* History */}
-      <button
-        className="flex items-center justify-center transition-opacity hover:opacity-70"
-        style={{
-          width: 32,
-          height: 32,
-          borderRadius: "var(--radius-md)",
-          border: "1px solid var(--border)",
-          background: "transparent",
-          color: "var(--text-secondary)",
-          cursor: "pointer",
-        }}
-      >
+      <button style={iconBtnStyle}>
         <svg
-          width="14"
-          height="14"
+          width="13"
+          height="13"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -246,21 +230,10 @@ function MeetingNotesPage() {
         </svg>
       </button>
       {/* More */}
-      <button
-        className="flex items-center justify-center transition-opacity hover:opacity-70"
-        style={{
-          width: 32,
-          height: 32,
-          borderRadius: "var(--radius-md)",
-          border: "1px solid var(--border)",
-          background: "transparent",
-          color: "var(--text-secondary)",
-          cursor: "pointer",
-        }}
-      >
+      <button style={iconBtnStyle}>
         <svg
-          width="14"
-          height="14"
+          width="13"
+          height="13"
           viewBox="0 0 24 24"
           fill="currentColor"
         >
@@ -272,61 +245,93 @@ function MeetingNotesPage() {
     </div>
   );
 
+  // ── Shared: Back button ──
+  const BackButton = () => (
+    <button
+      onClick={goToList}
+      style={{
+        background: "none",
+        border: "none",
+        color: "var(--text-secondary)",
+        cursor: "pointer",
+        display: "flex",
+        alignItems: "center",
+        padding: 4,
+        borderRadius: "var(--radius-sm)",
+        transition: "var(--transition-fast)",
+      }}
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M19 12H5" />
+        <polyline points="12 19 5 12 12 5" />
+      </svg>
+    </button>
+  );
+
+  // ── Shared: Top bar for recording/detail views ──
+  const TopBar = ({ rightLabel }: { rightLabel: string }) => (
+    <header
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "12px 20px",
+        minHeight: 48,
+      }}
+    >
+      <BackButton />
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span
+          style={{
+            fontSize: "var(--size-xs)",
+            color: "var(--text-secondary)",
+          }}
+        >
+          {rightLabel}
+        </span>
+        <HeaderIcons />
+      </div>
+    </header>
+  );
+
   // ── Recording view ──
   if (view === "recording") {
     return (
       <div
-        className="flex h-full flex-col"
-        style={{ background: "var(--bg-base)" }}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          height: "100%",
+          background: "var(--bg-base)",
+        }}
       >
-        {/* Top bar */}
-        <header
-          className="flex items-center justify-between px-5 py-4"
-          style={{ minHeight: 56 }}
-        >
-          <button
-            onClick={goToList}
-            className="flex items-center gap-2 transition-opacity hover:opacity-70"
-            style={{
-              background: "none",
-              border: "none",
-              color: "var(--text-secondary)",
-              fontSize: "var(--size-sm)",
-              cursor: "pointer",
-            }}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 12H5" />
-              <polyline points="12 19 5 12 12 5" />
-            </svg>
-          </button>
-          <div className="flex items-center gap-3">
-            <span
-              style={{
-                fontSize: "var(--size-sm)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              {formatDate(new Date().toISOString())}
-            </span>
-            <HeaderIcons />
-          </div>
-        </header>
+        <TopBar rightLabel={formatDate(new Date().toISOString())} />
 
         {/* Main card */}
-        <div className="flex-1 flex flex-col px-5 pb-5 overflow-hidden">
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            padding: "0 20px 20px",
+            overflow: "hidden",
+          }}
+        >
           <div
-            className="flex-1 flex flex-col animate-fadeIn"
+            className="animate-fadeIn"
             style={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
               background: "var(--bg-surface)",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-lg)",
@@ -335,13 +340,19 @@ function MeetingNotesPage() {
           >
             {/* Card header */}
             <div
-              className="flex items-center justify-between px-6 pt-5 pb-3"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "32px 40px 0",
+              }}
             >
               <h2
                 style={{
                   fontSize: "var(--size-lg)",
                   fontWeight: 600,
                   color: "var(--text-primary)",
+                  margin: 0,
                 }}
               >
                 {t("meetings.new_meeting")}
@@ -349,7 +360,7 @@ function MeetingNotesPage() {
               {recording && (
                 <span
                   style={{
-                    fontSize: "var(--size-sm)",
+                    fontSize: "var(--size-xs)",
                     color: "var(--status-error)",
                     fontFamily: "var(--font-mono)",
                     fontWeight: 500,
@@ -361,12 +372,18 @@ function MeetingNotesPage() {
             </div>
 
             {/* Tab row */}
-            <div className="px-6 pb-4">
+            <div style={{ padding: "16px 40px 0" }}>
               <TabRow />
             </div>
 
             {/* Tab content */}
-            <div className="flex-1 overflow-y-auto px-6">
+            <div
+              style={{
+                flex: 1,
+                overflowY: "auto",
+                padding: "16px 40px 0",
+              }}
+            >
               {activeTab === "note" && (
                 <textarea
                   value={noteContent}
@@ -383,7 +400,7 @@ function MeetingNotesPage() {
                     fontSize: "var(--size-base)",
                     color: "var(--text-primary)",
                     fontFamily: "var(--font-sans)",
-                    lineHeight: 1.7,
+                    lineHeight: 1.6,
                   }}
                 />
               )}
@@ -392,8 +409,7 @@ function MeetingNotesPage() {
                   style={{
                     fontSize: "var(--size-sm)",
                     color: "var(--text-disabled)",
-                    lineHeight: 1.7,
-                    paddingTop: "var(--space-sm)",
+                    lineHeight: 1.6,
                   }}
                 >
                   {t("meetings.processing")}
@@ -404,8 +420,7 @@ function MeetingNotesPage() {
                   style={{
                     fontSize: "var(--size-sm)",
                     color: "var(--text-disabled)",
-                    lineHeight: 1.7,
-                    paddingTop: "var(--space-sm)",
+                    lineHeight: 1.6,
                   }}
                 >
                   {t("meetings.recording")}
@@ -415,23 +430,30 @@ function MeetingNotesPage() {
 
             {/* Bottom: recording controls */}
             <div
-              className="flex flex-col items-center pb-6 pt-4"
-              style={{ borderTop: "1px solid var(--border)" }}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                padding: "20px 40px 32px",
+              }}
             >
               {/* Mic icon */}
               <div
-                className="flex items-center justify-center mb-3"
                 style={{
-                  width: 40,
-                  height: 40,
+                  width: 48,
+                  height: 48,
                   borderRadius: "var(--radius-full)",
                   background: "var(--bg-surface)",
                   border: "2px solid var(--gold)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginBottom: 12,
                 }}
               >
                 <svg
-                  width="18"
-                  height="18"
+                  width="20"
+                  height="20"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="var(--gold)"
@@ -448,9 +470,9 @@ function MeetingNotesPage() {
               <p
                 style={{
                   fontSize: "var(--size-sm)",
-                  fontWeight: 600,
+                  fontWeight: 500,
                   color: "var(--text-primary)",
-                  marginBottom: 4,
+                  marginBottom: 2,
                 }}
               >
                 {t("meetings.start_talking")}
@@ -466,10 +488,9 @@ function MeetingNotesPage() {
               </p>
 
               {/* Control bar */}
-              <div className="flex items-center gap-3">
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 {/* More button */}
                 <button
-                  className="flex items-center justify-center transition-opacity hover:opacity-70"
                   style={{
                     width: 36,
                     height: 36,
@@ -478,6 +499,10 @@ function MeetingNotesPage() {
                     background: "var(--bg-surface)",
                     color: "var(--text-secondary)",
                     cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    transition: "var(--transition-fast)",
                   }}
                 >
                   <svg
@@ -495,18 +520,23 @@ function MeetingNotesPage() {
                 <button
                   onClick={stopRecording}
                   disabled={processing}
-                  className="flex items-center gap-2 px-5 py-2 transition-opacity hover:opacity-90 disabled:opacity-50"
                   style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 20px",
                     borderRadius: "var(--radius-md)",
                     border: "1px solid var(--border)",
                     background: "var(--bg-surface)",
                     color: "var(--text-primary)",
                     fontSize: "var(--size-sm)",
                     fontWeight: 500,
-                    cursor: "pointer",
+                    cursor: processing ? "not-allowed" : "pointer",
+                    opacity: processing ? 0.5 : 1,
+                    transition: "var(--transition-fast)",
                   }}
                 >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
                     <rect x="4" y="4" width="16" height="16" rx="2" />
                   </svg>
                   {processing
@@ -525,57 +555,31 @@ function MeetingNotesPage() {
   if (view === "detail" && selectedNote) {
     return (
       <div
-        className="flex h-full flex-col"
-        style={{ background: "var(--bg-base)" }}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          height: "100%",
+          background: "var(--bg-base)",
+        }}
       >
-        {/* Top bar */}
-        <header
-          className="flex items-center justify-between px-5 py-4"
-          style={{ minHeight: 56 }}
-        >
-          <button
-            onClick={goToList}
-            className="flex items-center gap-2 transition-opacity hover:opacity-70"
-            style={{
-              background: "none",
-              border: "none",
-              color: "var(--text-secondary)",
-              fontSize: "var(--size-sm)",
-              cursor: "pointer",
-            }}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 12H5" />
-              <polyline points="12 19 5 12 12 5" />
-            </svg>
-          </button>
-          <div className="flex items-center gap-3">
-            <span
-              style={{
-                fontSize: "var(--size-sm)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              {formatDate(selectedNote.created_at)}
-            </span>
-            <HeaderIcons />
-          </div>
-        </header>
+        <TopBar rightLabel={formatDate(selectedNote.created_at)} />
 
         {/* Main card */}
-        <div className="flex-1 flex flex-col px-5 pb-5 overflow-hidden">
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            padding: "0 20px 20px",
+            overflow: "hidden",
+          }}
+        >
           <div
-            className="flex-1 flex flex-col animate-fadeIn"
+            className="animate-fadeIn"
             style={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
               background: "var(--bg-surface)",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-lg)",
@@ -583,12 +587,20 @@ function MeetingNotesPage() {
             }}
           >
             {/* Card header */}
-            <div className="flex items-center justify-between px-6 pt-5 pb-3">
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "32px 40px 0",
+              }}
+            >
               <h2
                 style={{
                   fontSize: "var(--size-lg)",
                   fontWeight: 600,
                   color: "var(--text-primary)",
+                  margin: 0,
                 }}
               >
                 {selectedNote.title}
@@ -604,12 +616,18 @@ function MeetingNotesPage() {
             </div>
 
             {/* Tab row */}
-            <div className="px-6 pb-4">
+            <div style={{ padding: "16px 40px 0" }}>
               <TabRow />
             </div>
 
             {/* Tab content */}
-            <div className="flex-1 overflow-y-auto px-6 pb-6">
+            <div
+              style={{
+                flex: 1,
+                overflowY: "auto",
+                padding: "16px 40px 32px",
+              }}
+            >
               {activeTab === "note" && (
                 <textarea
                   value={noteContent}
@@ -626,17 +644,18 @@ function MeetingNotesPage() {
                     fontSize: "var(--size-base)",
                     color: "var(--text-primary)",
                     fontFamily: "var(--font-sans)",
-                    lineHeight: 1.7,
+                    lineHeight: 1.6,
                   }}
                 />
               )}
               {activeTab === "summary" && (
                 <div>
+                  {/* Summary block with gold left border */}
                   <div
                     style={{
-                      borderLeft: "2px solid var(--gold)",
-                      paddingLeft: "var(--space-md)",
-                      marginBottom: "var(--space-lg)",
+                      borderLeft: "3px solid var(--gold)",
+                      paddingLeft: 16,
+                      marginBottom: 24,
                     }}
                   >
                     <p
@@ -649,37 +668,47 @@ function MeetingNotesPage() {
                       {selectedNote.summary}
                     </p>
                   </div>
+
+                  {/* Action items */}
                   {selectedNote.actionItems &&
                     selectedNote.actionItems.length > 0 && (
                       <div>
                         <p
-                          className="mb-3"
                           style={{
                             fontSize: "var(--size-xs)",
                             color: "var(--text-disabled)",
                             letterSpacing: "0.08em",
                             fontWeight: 500,
+                            marginBottom: 12,
+                            textTransform: "uppercase",
                           }}
                         >
                           {t("meetings.action_items")}
                         </p>
-                        <div className="space-y-2">
+                        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                           {selectedNote.actionItems.map((item, i) => (
                             <label
                               key={i}
-                              className="flex items-center gap-3"
                               style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 10,
                                 fontSize: "var(--size-sm)",
                                 color: "var(--text-primary)",
+                                cursor: "pointer",
                               }}
                             >
                               <span
-                                className="flex-shrink-0"
                                 style={{
                                   width: 16,
                                   height: 16,
-                                  border: "1px solid var(--border)",
+                                  flexShrink: 0,
+                                  border: "1.5px solid var(--border)",
                                   borderRadius: "var(--radius-sm)",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  transition: "var(--transition-fast)",
                                 }}
                               />
                               {item}
@@ -692,13 +721,13 @@ function MeetingNotesPage() {
               )}
               {activeTab === "transcript" && (
                 <div
-                  className="p-4"
                   style={{
                     background: "var(--bg-base)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "var(--radius-lg)",
+                    borderRadius: "var(--radius-md)",
+                    padding: 16,
                     fontSize: "var(--size-sm)",
                     color: "var(--text-primary)",
+                    fontFamily: "var(--font-mono)",
                     lineHeight: 1.7,
                   }}
                 >
@@ -715,13 +744,22 @@ function MeetingNotesPage() {
   // ── List view ──
   return (
     <div
-      className="flex h-full flex-col"
-      style={{ background: "var(--bg-base)" }}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        background: "var(--bg-base)",
+      }}
     >
       {/* Header */}
       <header
-        className="flex items-center justify-between px-6 py-5 border-b"
-        style={{ borderColor: "var(--border)" }}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "20px 24px",
+          borderBottom: "1px solid var(--border)",
+        }}
       >
         <div>
           <h1
@@ -729,6 +767,8 @@ function MeetingNotesPage() {
               fontSize: "var(--size-lg)",
               fontWeight: 600,
               color: "var(--text-primary)",
+              margin: 0,
+              marginBottom: 4,
             }}
           >
             {t("meetings.title")}
@@ -737,7 +777,7 @@ function MeetingNotesPage() {
             style={{
               fontSize: "var(--size-sm)",
               color: "var(--text-secondary)",
-              marginTop: 2,
+              margin: 0,
             }}
           >
             {t("meetings.desc")}
@@ -745,14 +785,16 @@ function MeetingNotesPage() {
         </div>
         <button
           onClick={startRecording}
-          className="px-4 py-2 transition-opacity hover:opacity-80"
           style={{
             fontSize: "var(--size-sm)",
+            fontWeight: 500,
             color: "var(--text-primary)",
             border: "1px solid var(--border)",
             borderRadius: "var(--radius-md)",
             background: "transparent",
             cursor: "pointer",
+            padding: "6px 14px",
+            transition: "var(--transition-fast)",
           }}
         >
           {t("meetings.new_note")}
@@ -762,9 +804,12 @@ function MeetingNotesPage() {
       {/* Error */}
       {error && (
         <div
-          className="flex items-center justify-between px-6 py-2"
           style={{
-            background: "rgba(184,68,85,0.1)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "8px 24px",
+            background: "rgba(184,68,85,0.08)",
             color: "var(--status-error)",
             fontSize: "var(--size-xs)",
           }}
@@ -772,67 +817,87 @@ function MeetingNotesPage() {
           <span>{error}</span>
           <button
             onClick={() => setError(null)}
-            className="ml-2 hover:opacity-70"
-            style={{ background: "none", border: "none", color: "inherit", cursor: "pointer" }}
+            style={{
+              background: "none",
+              border: "none",
+              color: "inherit",
+              cursor: "pointer",
+              marginLeft: 8,
+              padding: 2,
+              transition: "var(--transition-fast)",
+            }}
           >
-            x
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
           </button>
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto px-6 py-5">
+      <div
+        style={{
+          flex: 1,
+          overflowY: "auto",
+          padding: "24px",
+        }}
+      >
         {/* Setup card (shown when no notes) */}
         {notes.length === 0 && (
           <div
-            className="mb-8 animate-fadeIn"
+            className="animate-fadeIn"
             style={{
               background: "var(--bg-surface)",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-lg)",
-              padding: "var(--space-lg)",
+              padding: "24px 28px",
+              marginBottom: 24,
             }}
           >
             <h2
-              className="mb-5"
               style={{
-                fontSize: "var(--size-md)",
+                fontSize: "var(--size-sm)",
                 fontWeight: 600,
                 color: "var(--text-primary)",
+                margin: 0,
+                marginBottom: 20,
               }}
             >
               {t("meetings.setup_title")}
             </h2>
 
             {/* Steps with connecting line */}
-            <div className="relative" style={{ paddingLeft: 28 }}>
+            <div style={{ position: "relative", paddingLeft: 32 }}>
               {/* Vertical connecting line */}
               <div
-                className="absolute"
                 style={{
+                  position: "absolute",
                   left: 11,
-                  top: 24,
-                  bottom: 24,
+                  top: 22,
+                  bottom: 22,
                   width: 1,
                   background: "var(--border)",
                 }}
               />
 
               {/* Step 1 - Complete */}
-              <div className="relative mb-6">
+              <div style={{ position: "relative", marginBottom: 16 }}>
                 <span
-                  className="absolute flex items-center justify-center"
                   style={{
-                    left: -28,
+                    position: "absolute",
+                    left: -32,
                     top: 0,
                     width: 22,
                     height: 22,
                     borderRadius: "var(--radius-full)",
                     background: "var(--status-active)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
                   <svg
-                    width="12"
-                    height="12"
+                    width="11"
+                    height="11"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="white"
@@ -848,6 +913,7 @@ function MeetingNotesPage() {
                     fontSize: "var(--size-sm)",
                     fontWeight: 500,
                     color: "var(--text-primary)",
+                    margin: 0,
                   }}
                 >
                   {t("meetings.step_mic")}
@@ -857,6 +923,8 @@ function MeetingNotesPage() {
                     fontSize: "var(--size-xs)",
                     color: "var(--text-secondary)",
                     marginTop: 2,
+                    margin: 0,
+                    marginBlockStart: 2,
                   }}
                 >
                   {t("meetings.step_mic_desc")}
@@ -864,11 +932,11 @@ function MeetingNotesPage() {
               </div>
 
               {/* Step 2 - Calendar */}
-              <div className="relative mb-6">
+              <div style={{ position: "relative", marginBottom: 16 }}>
                 <span
-                  className="absolute flex items-center justify-center"
                   style={{
-                    left: -28,
+                    position: "absolute",
+                    left: -32,
                     top: 0,
                     width: 22,
                     height: 22,
@@ -878,6 +946,9 @@ function MeetingNotesPage() {
                     color: "var(--text-disabled)",
                     fontSize: "var(--size-xs)",
                     fontWeight: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
                   2
@@ -887,34 +958,38 @@ function MeetingNotesPage() {
                     fontSize: "var(--size-sm)",
                     fontWeight: 500,
                     color: "var(--text-primary)",
+                    margin: 0,
                   }}
                 >
                   {t("meetings.step_calendar")}
                 </p>
-                <div className="flex gap-2 mt-3">
+                <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                   <button
                     onClick={() => setSetupStep(3)}
-                    className="px-4 py-1.5 transition-opacity hover:opacity-70"
                     style={{
-                      fontSize: "var(--size-xs)",
+                      fontSize: "var(--size-sm)",
+                      padding: "6px 14px",
                       color: "var(--text-secondary)",
                       border: "1px solid var(--border)",
                       borderRadius: "var(--radius-md)",
                       background: "transparent",
                       cursor: "pointer",
+                      transition: "var(--transition-fast)",
                     }}
                   >
                     {t("meetings.skip")}
                   </button>
                   <button
-                    className="px-4 py-1.5 transition-opacity hover:opacity-90"
                     style={{
-                      fontSize: "var(--size-xs)",
+                      fontSize: "var(--size-sm)",
+                      padding: "6px 14px",
                       color: "var(--bg-base)",
                       background: "var(--gold)",
                       borderRadius: "var(--radius-md)",
                       border: "none",
                       cursor: "pointer",
+                      fontWeight: 500,
+                      transition: "var(--transition-fast)",
                     }}
                   >
                     {t("common.connect")}
@@ -923,11 +998,11 @@ function MeetingNotesPage() {
               </div>
 
               {/* Step 3 - Record */}
-              <div className="relative">
+              <div style={{ position: "relative" }}>
                 <span
-                  className="absolute flex items-center justify-center"
                   style={{
-                    left: -28,
+                    position: "absolute",
+                    left: -32,
                     top: 0,
                     width: 22,
                     height: 22,
@@ -937,6 +1012,9 @@ function MeetingNotesPage() {
                     color: "var(--text-disabled)",
                     fontSize: "var(--size-xs)",
                     fontWeight: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
                   3
@@ -946,21 +1024,24 @@ function MeetingNotesPage() {
                     fontSize: "var(--size-sm)",
                     fontWeight: 500,
                     color: "var(--text-primary)",
+                    margin: 0,
                   }}
                 >
                   {t("meetings.step_record")}
                 </p>
-                <div className="mt-3">
+                <div style={{ marginTop: 10 }}>
                   <button
                     onClick={startRecording}
-                    className="px-4 py-1.5 transition-opacity hover:opacity-90"
                     style={{
-                      fontSize: "var(--size-xs)",
+                      fontSize: "var(--size-sm)",
+                      padding: "6px 14px",
                       color: "var(--bg-base)",
                       background: "var(--gold)",
                       borderRadius: "var(--radius-md)",
                       border: "none",
                       cursor: "pointer",
+                      fontWeight: 500,
+                      transition: "var(--transition-fast)",
                     }}
                   >
                     {t("meetings.try_it")}
@@ -975,27 +1056,42 @@ function MeetingNotesPage() {
         {notes.length > 0 && (
           <div>
             <p
-              className="mb-3"
               style={{
                 fontSize: "var(--size-xs)",
                 color: "var(--text-disabled)",
                 letterSpacing: "0.08em",
                 fontWeight: 500,
+                marginBottom: 12,
+                textTransform: "uppercase",
               }}
             >
               {t("meetings.recent")}
             </p>
-            <div className="space-y-2">
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {notes.map((note) => (
                 <button
                   key={note.id}
                   onClick={() => openDetail(note)}
-                  className="w-full flex items-center justify-between p-4 text-left transition-all hover:opacity-80"
                   style={{
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "14px 16px",
+                    textAlign: "left",
                     background: "var(--bg-surface)",
                     border: "1px solid var(--border)",
-                    borderRadius: "var(--radius-lg)",
+                    borderRadius: "var(--radius-md)",
                     cursor: "pointer",
+                    transition: "var(--transition-fast)",
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = "var(--bg-surface-alt)";
+                    e.currentTarget.style.borderColor = "var(--border-subtle)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = "var(--bg-surface)";
+                    e.currentTarget.style.borderColor = "var(--border)";
                   }}
                 >
                   <div>
@@ -1004,6 +1100,7 @@ function MeetingNotesPage() {
                         fontSize: "var(--size-sm)",
                         fontWeight: 500,
                         color: "var(--text-primary)",
+                        margin: 0,
                       }}
                     >
                       {note.title}
@@ -1013,6 +1110,8 @@ function MeetingNotesPage() {
                         fontSize: "var(--size-xs)",
                         color: "var(--text-secondary)",
                         marginTop: 2,
+                        margin: 0,
+                        marginBlockStart: 2,
                       }}
                     >
                       {formatDate(note.created_at)} &middot; {note.duration}
@@ -1025,7 +1124,7 @@ function MeetingNotesPage() {
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="2"
-                    style={{ color: "var(--text-disabled)" }}
+                    style={{ color: "var(--text-disabled)", flexShrink: 0 }}
                   >
                     <path d="M9 18l6-6-6-6" />
                   </svg>
