@@ -180,15 +180,10 @@ function App() {
   // Keyboard shortcuts
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // Command palette: ⌘+Space or ⌘+K
-      if (e.metaKey && (e.key === " " || e.key === "k")) {
+      // Command palette: ⌘+K or ⌘+Space
+      if (e.metaKey && (e.key === "k" || e.key === " ")) {
         e.preventDefault();
-        if (e.key === " ") {
-          setCommandPaletteOpen((v) => !v);
-        } else {
-          setPage("search");
-          setTimeout(() => searchInputRef.current?.focus(), 50);
-        }
+        setCommandPaletteOpen((v) => !v);
       }
       if (e.metaKey && e.key === ",") {
         e.preventDefault();
@@ -345,6 +340,7 @@ function App() {
         onSelectThread={handleSelectThread}
         onNewThread={handleNewThread}
         onOpenSettings={() => setShowSettings(true)}
+        onOpenSearch={() => setCommandPaletteOpen(true)}
       />
 
       <main className="flex-1 flex flex-col overflow-hidden">
@@ -413,6 +409,8 @@ function App() {
           setPage(p as Page);
           setCommandPaletteOpen(false);
         }}
+        onNewThread={handleNewThread}
+        currentThreadTitle={activeThread?.title}
       />
 
       <LanguageToggle />

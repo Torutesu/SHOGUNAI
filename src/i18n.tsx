@@ -231,12 +231,13 @@ const translations = {
   "routines.monthly_desc": { en: "Monthly progress and goal tracking", ja: "月間の進捗と目標トラッキング" },
 
   // ── Command Palette ──
-  "palette.placeholder": { en: "Ask SHOGUN anything...", ja: "SHOGUNに何でも聞く..." },
-  "palette.viewing": { en: "Viewing:", ja: "表示中:" },
+  "palette.placeholder": { en: "Type a command or search...", ja: "コマンドまたは検索..." },
   "palette.actions": { en: "Actions", ja: "アクション" },
   "palette.navigation": { en: "Navigation", ja: "ナビゲーション" },
-  "palette.settings_group": { en: "Settings", ja: "設定" },
-  "palette.hint": { en: "↵ execute  ⇥ actions  esc close", ja: "↵ 実行  ⇥ アクション  esc 閉じる" },
+  "palette.memory": { en: "Memory", ja: "メモリー" },
+  "palette.hint": { en: "↵ to select  esc to close", ja: "↵ 選択  esc 閉じる" },
+  "palette.no_results": { en: "No results found", ja: "結果が見つかりません" },
+  "palette.coming_soon": { en: "Coming soon", ja: "近日公開" },
 
   // ── Focus Mode ──
   "focus.label": { en: "FOCUS", ja: "フォーカス" },

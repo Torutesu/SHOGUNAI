@@ -20,9 +20,10 @@ interface SidebarProps {
   onSelectThread?: (id: string) => void;
   onNewThread?: () => void;
   onOpenSettings?: () => void;
+  onOpenSearch?: () => void;
 }
 
-function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threads = [], activeThreadId, onSelectThread, onNewThread, onOpenSettings }: SidebarProps) {
+function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threads = [], activeThreadId, onSelectThread, onNewThread, onOpenSettings, onOpenSearch }: SidebarProps) {
   const { t } = useI18n();
   const [showAccountMenu, setShowAccountMenu] = useState(false);
 
@@ -73,7 +74,7 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threa
       {/* Navigation */}
       <nav className="space-y-px">
         <NavItem icon={<PlusIcon />} label={t("sidebar.new_thread")} active={false} onClick={handleNewThread} />
-        <NavItem icon={<SearchIcon />} label={t("sidebar.search")} active={currentPage === "search"} onClick={() => onNavigate("search")} shortcut="⌘K" />
+        <NavItem icon={<SearchIcon />} label={t("sidebar.search")} active={false} onClick={() => { if (onOpenSearch) onOpenSearch(); else onNavigate("search"); }} shortcut="⌘K" />
         <NavItem icon={<AgentIcon />} label={t("sidebar.agents")} active={currentPage === "agents"} onClick={() => onNavigate("agents")} />
         <NavItem icon={<MemoryIcon />} label={t("sidebar.memory")} active={currentPage === "memory"} onClick={() => onNavigate("memory")} />
         <NavItem icon={<MicIcon />} label={t("sidebar.meetings")} active={currentPage === "meetings"} onClick={() => onNavigate("meetings")} />
