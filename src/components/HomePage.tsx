@@ -18,6 +18,7 @@ interface HomePageProps {
   threadTitle: string;
   onTitleChange?: (title: string) => void;
   onOpenSettings?: () => void;
+  onOpenSettingsSection?: (section: string) => void;
 }
 
 // ── Icon components ──
@@ -191,6 +192,71 @@ const GearIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="non
 const MailIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>;
 const CalendarIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>;
 
+// ── SVG icons for connect modals ──
+
+const GmailSvgIcon = () => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+    <path d="M2 6a2 2 0 012-2h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" fill="#EA4335" opacity="0.15" />
+    <path d="M2 6l10 7 10-7" stroke="#EA4335" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="2" y="4" width="20" height="16" rx="2" stroke="#EA4335" strokeWidth="1.8" fill="none" />
+  </svg>
+);
+
+const CalendarSvgIcon = () => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+    <rect x="3" y="4" width="18" height="18" rx="2" stroke="#4285F4" strokeWidth="1.8" />
+    <line x1="3" y1="10" x2="21" y2="10" stroke="#4285F4" strokeWidth="1.8" />
+    <line x1="8" y1="2" x2="8" y2="6" stroke="#4285F4" strokeWidth="1.8" strokeLinecap="round" />
+    <line x1="16" y1="2" x2="16" y2="6" stroke="#4285F4" strokeWidth="1.8" strokeLinecap="round" />
+    <text x="12" y="18" textAnchor="middle" fill="#4285F4" fontSize="8" fontWeight="700" fontFamily="var(--font-sans)">31</text>
+  </svg>
+);
+
+const KamonLogo = () => (
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" style={{ color: "var(--gold)" }}>
+    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
+    <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.5" />
+  </svg>
+);
+
+const ExternalLinkIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+    <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
+    <polyline points="15 3 21 3 21 9" />
+    <line x1="10" y1="14" x2="21" y2="3" />
+  </svg>
+);
+
+const ShieldIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+  </svg>
+);
+
+// ── Modal backdrop ──
+
+function ModalBackdrop({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <div
+      onClick={onClick}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 200,
+        background: "rgba(0,0,0,0.5)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        animation: "fadeIn 150ms ease-out both",
+      }}
+    >
+      <div onClick={(e) => e.stopPropagation()}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 // ── Input card ──
 
 function InputCard({
@@ -208,7 +274,10 @@ function InputCard({
   onStartVoice,
   onStopVoice,
   onOpenSettings,
+  onOpenSettingsSection,
   onAttach,
+  onShowImageModal,
+  onShowConnectModal,
   inputRef,
   t,
 }: {
@@ -226,7 +295,10 @@ function InputCard({
   onStartVoice: () => void;
   onStopVoice: () => void;
   onOpenSettings?: () => void;
+  onOpenSettingsSection?: (section: string) => void;
   onAttach: () => void;
+  onShowImageModal: () => void;
+  onShowConnectModal: (service: "gmail" | "calendar") => void;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
   t: (key: any) => string;
 }) {
@@ -355,15 +427,18 @@ function InputCard({
               />
               <AttachMenuItem
                 icon={<ImageIcon />}
-                label="Create Image (coming soon)"
-                disabled
+                label="Create Image"
+                onClick={() => {
+                  setAttachMenuOpen(false);
+                  onShowImageModal();
+                }}
               />
               <AttachMenuItem
                 icon={<GearIcon />}
                 label="Manage integrations"
                 onClick={() => {
                   setAttachMenuOpen(false);
-                  onOpenSettings?.();
+                  onOpenSettingsSection?.("integrations") ?? onOpenSettings?.();
                 }}
               />
               <AttachMenuItem
@@ -371,7 +446,7 @@ function InputCard({
                 label="Connect Gmail"
                 onClick={() => {
                   setAttachMenuOpen(false);
-                  onOpenSettings?.();
+                  onShowConnectModal("gmail");
                 }}
               />
               <AttachMenuItem
@@ -379,7 +454,7 @@ function InputCard({
                 label="Connect Google Calendar"
                 onClick={() => {
                   setAttachMenuOpen(false);
-                  onOpenSettings?.();
+                  onShowConnectModal("calendar");
                 }}
               />
             </div>
@@ -399,10 +474,10 @@ function InputCard({
                 width: 260, background: "var(--bg-surface)", border: "1px solid var(--border)",
                 borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "4px 0",
               }}>
-                <AttachMenuItem icon={<ImageIcon />} label="Create Image" disabled />
-                <AttachMenuItem icon={<GearIcon />} label="Manage integrations" onClick={() => { setShowSettingsMenu(false); onOpenSettings?.(); }} />
-                <AttachMenuItem icon={<MailIcon />} label="Connect Gmail" onClick={() => { setShowSettingsMenu(false); onOpenSettings?.(); }} />
-                <AttachMenuItem icon={<CalendarIcon />} label="Connect Google Calendar" onClick={() => { setShowSettingsMenu(false); onOpenSettings?.(); }} />
+                <AttachMenuItem icon={<ImageIcon />} label="Create Image" onClick={() => { setShowSettingsMenu(false); onShowImageModal(); }} />
+                <AttachMenuItem icon={<GearIcon />} label="Manage integrations" onClick={() => { setShowSettingsMenu(false); onOpenSettingsSection?.("integrations") ?? onOpenSettings?.(); }} />
+                <AttachMenuItem icon={<MailIcon />} label="Connect Gmail" onClick={() => { setShowSettingsMenu(false); onShowConnectModal("gmail"); }} />
+                <AttachMenuItem icon={<CalendarIcon />} label="Connect Google Calendar" onClick={() => { setShowSettingsMenu(false); onShowConnectModal("calendar"); }} />
               </div>
             </>
           )}
@@ -501,6 +576,7 @@ export default function HomePage({
   threadTitle,
   onTitleChange,
   onOpenSettings,
+  onOpenSettingsSection,
 }: HomePageProps) {
   const { t, locale } = useI18n();
   const [inputValue, setInputValue] = useState("");
@@ -511,6 +587,16 @@ export default function HomePage({
   const [streamingContent, setStreamingContent] = useState("");
   const [chatSettings, setChatSettings] = useState<ChatSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Image generation modal state
+  const [showImageModal, setShowImageModal] = useState(false);
+  const [imagePrompt, setImagePrompt] = useState("");
+  const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
+  const [imageLoading, setImageLoading] = useState(false);
+
+  // Connect modal state
+  const [connectModal, setConnectModal] = useState<null | "gmail" | "calendar">(null);
+  const [connectLoading, setConnectLoading] = useState(false);
   const [connectDismissed, setConnectDismissed] = useState(() => {
     try {
       return localStorage.getItem("shogun_connect_dismissed") === "true";
@@ -572,6 +658,118 @@ export default function HomePage({
     }
     // Reset input so same file can be selected again
     e.target.value = "";
+  };
+
+  // Image generation handler
+  const handleGenerateImage = async () => {
+    if (!imagePrompt.trim()) return;
+
+    // Find an OpenAI key
+    let apiKey = "";
+    if (chatSettings?.provider === "openai") {
+      apiKey = chatSettings.apiKey;
+    } else {
+      // Try to find an OpenAI key from settings
+      try {
+        const settings = await invoke<{ api_keys: Array<{ provider: string; key: string; enabled: boolean }> }>("get_settings");
+        const openaiKey = settings.api_keys.find((k) => k.provider === "openai" && k.key);
+        if (openaiKey) apiKey = openaiKey.key;
+      } catch {}
+    }
+
+    if (!apiKey) {
+      // No API key available
+      return;
+    }
+
+    setImageLoading(true);
+    setGeneratedImageUrl(null);
+
+    try {
+      const resp = await fetch("https://api.openai.com/v1/images/generations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model: "dall-e-3", prompt: imagePrompt, n: 1, size: "1024x1024" }),
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json();
+        throw new Error(err.error?.message || `API error: ${resp.status}`);
+      }
+
+      const data = await resp.json();
+      const url = data.data?.[0]?.url;
+      if (url) {
+        setGeneratedImageUrl(url);
+      }
+    } catch (e) {
+      console.error("Image generation failed:", e);
+      setError(e instanceof Error ? e.message : "Image generation failed");
+    } finally {
+      setImageLoading(false);
+    }
+  };
+
+  const handleDownloadImage = async () => {
+    if (!generatedImageUrl) return;
+    try {
+      const resp = await fetch(generatedImageUrl);
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `shogun-image-${Date.now()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      // Fallback: open in new tab
+      window.open(generatedImageUrl, "_blank");
+    }
+  };
+
+  // Connect modal handler
+  const handleConnect = async (service: "gmail" | "calendar") => {
+    setConnectLoading(true);
+    try {
+      // Try backend API first
+      const apiUrl = ""; // Would be configured
+      const serviceId = service === "gmail" ? "gmail" : "google-calendar";
+
+      if (apiUrl) {
+        const resp = await fetch(`${apiUrl}/auth/service/${serviceId}/url`, {
+          headers: { Authorization: `Bearer ${""}` },
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.url) {
+            const { open } = await import("@tauri-apps/plugin-shell");
+            await open(data.url);
+            setConnectModal(null);
+            return;
+          }
+        }
+      }
+
+      // Fallback: open Google OAuth directly
+      const scopes = service === "gmail"
+        ? "https://www.googleapis.com/auth/gmail.readonly"
+        : "https://www.googleapis.com/auth/calendar.readonly";
+      const oauthUrl = `https://accounts.google.com/o/oauth2/v2/auth?scope=${encodeURIComponent(scopes)}&response_type=code&client_id=YOUR_CLIENT_ID&redirect_uri=${encodeURIComponent("http://localhost:3000/auth/callback")}`;
+
+      try {
+        const { open } = await import("@tauri-apps/plugin-shell");
+        await open(oauthUrl);
+      } catch {
+        window.open(oauthUrl, "_blank");
+      }
+      setConnectModal(null);
+    } catch (e) {
+      console.error("Connect failed:", e);
+    } finally {
+      setConnectLoading(false);
+    }
   };
 
   // Load API key settings
@@ -858,6 +1056,157 @@ ${context}`;
     />
   );
 
+  // ── Modals ──
+  const modals = (
+    <>
+      {/* Image Generation Modal */}
+      {showImageModal && (
+        <ModalBackdrop onClick={() => { setShowImageModal(false); setImagePrompt(""); setGeneratedImageUrl(null); }}>
+          <div style={{
+            width: 480, background: "var(--bg-surface)", border: "1px solid var(--border)",
+            borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "var(--space-lg)",
+            animation: "scaleIn 150ms ease-out both",
+          }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--space-md)" }}>
+              <h2 style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>Generate Image</h2>
+              <button onClick={() => { setShowImageModal(false); setImagePrompt(""); setGeneratedImageUrl(null); }} style={{
+                background: "transparent", border: "none", color: "var(--text-secondary)", cursor: "pointer", padding: 4, fontSize: 18, lineHeight: 1, display: "flex", alignItems: "center",
+              }}>&times;</button>
+            </div>
+
+            {!chatSettings?.apiKey ? (
+              <div style={{ padding: "var(--space-md)", background: "var(--bg-surface-alt)", borderRadius: "var(--radius-md)", color: "var(--text-secondary)", fontSize: "var(--size-sm)", textAlign: "center" }}>
+                Add your OpenAI API key in Settings to generate images
+              </div>
+            ) : (
+              <>
+                <textarea
+                  value={imagePrompt}
+                  onChange={(e) => setImagePrompt(e.target.value)}
+                  placeholder="Describe the image you want to create..."
+                  rows={4}
+                  style={{
+                    width: "100%", background: "var(--bg-input)", border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-md)", padding: "12px 14px", color: "var(--text-primary)",
+                    fontSize: "var(--size-base)", fontFamily: "var(--font-sans)", resize: "vertical", outline: "none",
+                    lineHeight: 1.5,
+                  }}
+                />
+
+                <button
+                  onClick={handleGenerateImage}
+                  disabled={imageLoading || !imagePrompt.trim()}
+                  style={{
+                    width: "100%", marginTop: "var(--space-md)", padding: "12px 0",
+                    background: imageLoading || !imagePrompt.trim() ? "var(--gold-dim)" : "var(--gold)",
+                    color: "#0A0A0A", border: "none", borderRadius: "var(--radius-md)",
+                    fontSize: "var(--size-base)", fontWeight: 600, cursor: imageLoading || !imagePrompt.trim() ? "default" : "pointer",
+                    fontFamily: "var(--font-sans)", transition: "background var(--transition-fast)",
+                  }}
+                >
+                  {imageLoading ? "Generating..." : "Generate"}
+                </button>
+
+                {generatedImageUrl && (
+                  <div style={{ marginTop: "var(--space-md)" }}>
+                    <img
+                      src={generatedImageUrl}
+                      alt="Generated image"
+                      style={{
+                        width: "100%", borderRadius: "var(--radius-md)",
+                        border: "1px solid var(--border)",
+                      }}
+                    />
+                    <button
+                      onClick={handleDownloadImage}
+                      style={{
+                        width: "100%", marginTop: "var(--space-sm)", padding: "10px 0",
+                        background: "var(--bg-surface-alt)", color: "var(--text-primary)",
+                        border: "1px solid var(--border)", borderRadius: "var(--radius-md)",
+                        fontSize: "var(--size-sm)", fontWeight: 500, cursor: "pointer",
+                        fontFamily: "var(--font-sans)",
+                      }}
+                    >
+                      Download
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </ModalBackdrop>
+      )}
+
+      {/* Connect Gmail / Google Calendar Modal */}
+      {connectModal && (
+        <ModalBackdrop onClick={() => { setConnectModal(null); setConnectLoading(false); }}>
+          <div style={{
+            width: 500, background: "var(--bg-surface)", border: "1px solid var(--border)",
+            borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "var(--space-lg)",
+            animation: "scaleIn 150ms ease-out both",
+          }}>
+            {/* Header */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--space-lg)" }}>
+              <h2 style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>
+                {connectModal === "gmail" ? "Connect Gmail" : "Connect Google Calendar"}
+              </h2>
+              <button onClick={() => { setConnectModal(null); setConnectLoading(false); }} style={{
+                background: "transparent", border: "none", color: "var(--text-secondary)", cursor: "pointer", padding: 4, fontSize: 18, lineHeight: 1, display: "flex", alignItems: "center",
+              }}>&times;</button>
+            </div>
+
+            {/* Two icons with dots */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "var(--space-lg)", marginBottom: "var(--space-lg)", padding: "var(--space-md) 0" }}>
+              {/* SHOGUN logo */}
+              <div style={{
+                width: 48, height: 48, display: "flex", alignItems: "center", justifyContent: "center",
+                background: "var(--bg-surface-alt)", borderRadius: "var(--radius-lg)",
+              }}>
+                <KamonLogo />
+              </div>
+              {/* Dots */}
+              <span style={{ color: "var(--text-disabled)", fontSize: "var(--size-lg)", letterSpacing: 4 }}>&middot;&middot;&middot;</span>
+              {/* Service icon */}
+              <div style={{
+                width: 48, height: 48, display: "flex", alignItems: "center", justifyContent: "center",
+                background: "var(--bg-surface-alt)", borderRadius: "var(--radius-lg)",
+              }}>
+                {connectModal === "gmail" ? <GmailSvgIcon /> : <CalendarSvgIcon />}
+              </div>
+            </div>
+
+            {/* Info rows */}
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)", marginBottom: "var(--space-lg)" }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-sm)", color: "var(--text-secondary)", fontSize: "var(--size-sm)", lineHeight: 1.5 }}>
+                <ExternalLinkIcon />
+                <span>You'll sign in on {connectModal === "gmail" ? "Gmail" : "Google Calendar"}'s page and return here when done.</span>
+              </div>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: "var(--space-sm)", color: "var(--text-secondary)", fontSize: "var(--size-sm)", lineHeight: 1.5 }}>
+                <ShieldIcon />
+                <span>Your data is used only to answer your questions. You can revoke access anytime. <a href="https://syogun.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: "var(--text-secondary)", textDecoration: "underline" }}>Privacy policy</a></span>
+              </div>
+            </div>
+
+            {/* Continue button */}
+            <button
+              onClick={() => handleConnect(connectModal)}
+              disabled={connectLoading}
+              style={{
+                width: "100%", padding: "14px 0",
+                background: connectLoading ? "#d4d0ca" : "#F0EDE8",
+                color: "#1A1A1A", border: "none", borderRadius: "var(--radius-md)",
+                fontSize: "var(--size-base)", fontWeight: 600, cursor: connectLoading ? "default" : "pointer",
+                fontFamily: "var(--font-sans)", transition: "background var(--transition-fast)",
+              }}
+            >
+              {connectLoading ? "Connecting..." : `Continue to ${connectModal === "gmail" ? "Gmail" : "Google Calendar"}`}
+            </button>
+          </div>
+        </ModalBackdrop>
+      )}
+    </>
+  );
+
   // ── Empty state (Littlebird home) ──
   if (!hasMessages) {
     return (
@@ -870,6 +1219,7 @@ ${context}`;
         }}
       >
         {fileInput}
+        {modals}
         {/* Scrollable content area */}
         <div
           style={{
@@ -914,7 +1264,10 @@ ${context}`;
             onStartVoice={startVoiceInput}
             onStopVoice={stopVoiceInput}
             onOpenSettings={onOpenSettings}
+            onOpenSettingsSection={onOpenSettingsSection}
             onAttach={handleAttach}
+            onShowImageModal={() => setShowImageModal(true)}
+            onShowConnectModal={(service) => setConnectModal(service)}
             inputRef={inputRef}
             t={t}
           />
@@ -1081,6 +1434,7 @@ ${context}`;
       }}
     >
       {fileInput}
+      {modals}
       {/* Top bar with thread title */}
       <div
         style={{
@@ -1374,7 +1728,10 @@ ${context}`;
           onStartVoice={startVoiceInput}
           onStopVoice={stopVoiceInput}
           onOpenSettings={onOpenSettings}
+          onOpenSettingsSection={onOpenSettingsSection}
           onAttach={handleAttach}
+          onShowImageModal={() => setShowImageModal(true)}
+          onShowConnectModal={(service) => setConnectModal(service)}
           inputRef={inputRef}
           t={t}
         />
