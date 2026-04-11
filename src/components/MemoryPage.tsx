@@ -76,12 +76,19 @@ export default function MemoryPage() {
 
   // Load real stats on mount
   useEffect(() => {
-    invoke<KnowledgeStats>("get_knowledge_stats")
+    invoke<Record<string, unknown>>("get_knowledge_stats")
       .then((data) => {
-        if (data) setStatsData(data);
+        if (data) {
+          setStatsData({
+            total: Number(data.total_memories ?? data.total ?? 0),
+            people: Number(data.people ?? 0),
+            projects: Number(data.projects ?? 0),
+            lastCaptured: String(data.last_captured_at ?? "—"),
+          });
+        }
       })
       .catch(() => {
-        // Fallback: keep placeholder stats
+        // Keep placeholder stats
       });
   }, []);
 
@@ -123,10 +130,10 @@ export default function MemoryPage() {
   };
 
   const stats = [
-    { value: statsData.total.toLocaleString(), label: t("memory.total") },
-    { value: String(statsData.people), label: t("memory.people") },
-    { value: String(statsData.projects), label: t("memory.projects") },
-    { value: statsData.lastCaptured, label: t("memory.last_captured") },
+    { value: (statsData?.total ?? 0).toLocaleString(), label: t("memory.total") },
+    { value: String(statsData?.people ?? 0), label: t("memory.people") },
+    { value: String(statsData?.projects ?? 0), label: t("memory.projects") },
+    { value: statsData?.lastCaptured ?? "—", label: t("memory.last_captured") },
   ];
 
   return (

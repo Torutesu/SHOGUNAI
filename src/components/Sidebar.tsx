@@ -28,12 +28,20 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
       { limit: 5 },
     )
       .then((captures) => {
-        setRecents(
-          captures.map((c) => ({
-            id: String(c.id),
-            title: c.window_title || c.content.slice(0, 32) + (c.content.length > 32 ? "..." : ""),
-          })),
-        );
+        // Deduplicate by window_title and show meaningful names
+        const seen = new Set<string>();
+        const items: RecentItem[] = [];
+        for (const c of captures) {
+          const label = c.window_title
+            ? `${c.app_name} — ${c.window_title.slice(0, 24)}`
+            : c.app_name;
+          if (!seen.has(label)) {
+            seen.add(label);
+            items.push({ id: String(c.id), title: label });
+          }
+          if (items.length >= 5) break;
+        }
+        setRecents(items);
       })
       .catch(() => {});
   }, [currentPage]);
@@ -148,12 +156,12 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
               </div>
             )}
             <MenuItem label={t("sidebar.settings")} onClick={() => { setShowAccountMenu(false); onNavigate("settings"); }} />
-            <MenuItem label={t("sidebar.upgrade")} onClick={() => setShowAccountMenu(false)} />
-            <MenuItem label={t("sidebar.mobile")} onClick={() => setShowAccountMenu(false)} />
+            <MenuItem label={t("sidebar.upgrade")} onClick={() => { setShowAccountMenu(false); window.open("https://syogun.com/#pricing", "_blank"); }} />
+            <MenuItem label={t("sidebar.mobile")} onClick={() => { setShowAccountMenu(false); window.open("https://syogun.com/mobile", "_blank"); }} />
             <div className="my-1 h-px mx-3" style={{ background: "var(--border)" }} />
-            <MenuItem label={t("sidebar.feedback")} onClick={() => setShowAccountMenu(false)} />
-            <MenuItem label={t("sidebar.help")} onClick={() => setShowAccountMenu(false)} />
-            <MenuItem label={t("sidebar.changelog")} onClick={() => setShowAccountMenu(false)} />
+            <MenuItem label={t("sidebar.feedback")} onClick={() => { setShowAccountMenu(false); window.open("https://github.com/Torutesu/SHOGUNAI/issues", "_blank"); }} />
+            <MenuItem label={t("sidebar.help")} onClick={() => { setShowAccountMenu(false); window.open("https://syogun.com/help", "_blank"); }} />
+            <MenuItem label={t("sidebar.changelog")} onClick={() => { setShowAccountMenu(false); window.open("https://github.com/Torutesu/SHOGUNAI/releases", "_blank"); }} />
             <div className="my-1 h-px mx-3" style={{ background: "var(--border)" }} />
             <MenuItem label={t("sidebar.referral")} accent onClick={() => setShowAccountMenu(false)} />
             {onSignOut && <MenuItem label={t("sidebar.logout")} onClick={() => { setShowAccountMenu(false); onSignOut(); }} />}
