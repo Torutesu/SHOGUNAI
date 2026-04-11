@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import { useI18n } from "../i18n";
 
 export interface Message {
@@ -560,6 +561,7 @@ function InputCard({
           50% { opacity: 0.4; }
         }
       `}</style>
+
     </div>
   );
 }
@@ -590,6 +592,9 @@ export default function HomePage({
   const [imagePrompt, setImagePrompt] = useState("");
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
   const [imageLoading, setImageLoading] = useState(false);
+
+  // Chat library modal state
+  const [chatLibOpen, setChatLibOpen] = useState(false);
 
   // Connect modal state
   const [connectModal, setConnectModal] = useState<null | "gmail" | "calendar">(null);
@@ -741,8 +746,7 @@ export default function HomePage({
         if (resp.ok) {
           const data = await resp.json();
           if (data.url) {
-            const { open } = await import("@tauri-apps/plugin-shell");
-            await open(data.url);
+            await shellOpen(data.url);
             setConnectModal(null);
             return;
           }
@@ -756,8 +760,7 @@ export default function HomePage({
       const oauthUrl = `https://accounts.google.com/o/oauth2/v2/auth?scope=${encodeURIComponent(scopes)}&response_type=code&client_id=YOUR_CLIENT_ID&redirect_uri=${encodeURIComponent("http://localhost:3000/auth/callback")}`;
 
       try {
-        const { open } = await import("@tauri-apps/plugin-shell");
-        await open(oauthUrl);
+        await shellOpen(oauthUrl);
       } catch {
         window.open(oauthUrl, "_blank");
       }
@@ -1270,6 +1273,42 @@ ${context}`;
   // ── Modals ──
   const modals = (
     <>
+      {chatLibOpen && (
+        <ModalBackdrop onClick={() => setChatLibOpen(false)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: 600, maxHeight: "70vh", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "var(--space-lg) var(--space-lg) var(--space-md)" }}>
+              <span style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)" }}>Chat library</span>
+              <button onClick={() => setChatLibOpen(false)} style={{ background: "none", border: "none", color: "var(--text-disabled)", fontSize: 18, cursor: "pointer" }}>x</button>
+            </div>
+            <div style={{ padding: "0 var(--space-lg) var(--space-md)", display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {["All", "Productivity", "Communication", "Information", "Brainstorming", "Coaching"].map((c) => (
+                <span key={c} style={{ padding: "4px 12px", fontSize: "var(--size-xs)", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", color: "var(--text-secondary)", cursor: "pointer" }}>{c}</span>
+              ))}
+            </div>
+            <div style={{ flex: 1, overflowY: "auto", padding: "0 var(--space-lg) var(--space-lg)" }}>
+              {[
+                "Turn My Goals Into a Plan",
+                "90-Minute Deep Work Focus",
+                "Project Planning Assistance",
+                "Daily + Weekly Priority Planner",
+                "Weekly Action Item Checklist",
+                "Weekly Review + Workflow Analysis",
+                "Morning Clarity Journal",
+                "End of Day Reflection Coach",
+                "Email Draft Assistant",
+                "Meeting Prep Brief",
+                "Research Deep Dive",
+                "Brainstorm New Ideas",
+              ].map((title) => (
+                <button key={title} onClick={() => { setChatLibOpen(false); setInputValue(title); }} style={{ width: "100%", textAlign: "left", padding: "12px 16px", marginBottom: 6, background: "var(--bg-surface-alt)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: "var(--size-sm)", cursor: "pointer", fontFamily: "var(--font-sans)" }}
+                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--gold-dim)")}
+                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
+                >{title}</button>
+              ))}
+            </div>
+          </div>
+        </ModalBackdrop>
+      )}
       {/* Image Generation Modal */}
       {showImageModal && (
         <ModalBackdrop onClick={() => { setShowImageModal(false); setImagePrompt(""); setGeneratedImageUrl(null); }}>
@@ -1580,7 +1619,7 @@ ${context}`;
             ))}
             {/* Chat library pill */}
             <button
-              onClick={() => onOpenSettings?.()}
+              onClick={() => setChatLibOpen(true)}
               style={{
                 background: "transparent",
                 border: "1px solid var(--border)",

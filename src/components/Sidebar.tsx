@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import { useState } from "react";
 import { useI18n } from "../i18n";
 
@@ -28,7 +29,7 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threa
   const [showAccountMenu, setShowAccountMenu] = useState(false);
 
   const openUrl = (url: string) => {
-    import("@tauri-apps/plugin-shell").then(({ open }) => open(url)).catch(() => window.open(url, "_blank"));
+    shellOpen(url).catch(() => window.open(url, "_blank"));
   };
   const [showContextPanel, setShowContextPanel] = useState(false);
   const [pauseSubmenu, setPauseSubmenu] = useState(false);

@@ -1,5 +1,6 @@
 use crate::auth::{self, AuthManager, AuthState};
 use crate::capture::CaptureEngine;
+use crate::capture::audio::AudioEngine;
 use crate::settings::{Settings, SettingsManager};
 use crate::storage::models::Capture;
 use crate::storage::Database;
@@ -13,6 +14,7 @@ pub struct AppState {
     pub settings: Arc<SettingsManager>,
     pub sync_engine: Arc<SyncEngine>,
     pub auth: Arc<AuthManager>,
+    pub audio_engine: Arc<AudioEngine>,
 }
 
 #[tauri::command]
@@ -392,19 +394,20 @@ pub fn complete_focus_session(state: State<AppState>, id: i64) -> Result<(), Str
         .map_err(|e| format!("Focus error: {}", e))
 }
 
-// Meeting recording commands (delegates to AudioEngine when available)
+// Meeting recording commands — delegates to AudioEngine
 
 #[tauri::command]
-pub fn start_meeting_recording() -> Result<(), String> {
-    // AudioEngine integration point — for now, validate mic access
+pub fn start_meeting_recording(state: State<AppState>) -> Result<(), String> {
     log::info!("Meeting recording requested");
-    Err("Meeting recording requires microphone access. Full audio capture coming in next update.".into())
+    state.audio_engine.start_recording()
 }
 
 #[tauri::command]
-pub fn stop_meeting_recording() -> Result<serde_json::Value, String> {
+pub fn stop_meeting_recording(state: State<AppState>) -> Result<serde_json::Value, String> {
+    let transcript = state.audio_engine.stop_recording()?;
     Ok(serde_json::json!({
-        "transcript": "(Transcription will be available once audio capture is fully integrated)",
-        "summary": "(Summary will be generated from the transcript)"
+        "transcript": transcript.text,
+        "summary": format!("Meeting duration: {:.0}s", transcript.duration_seconds),
+        "segments": transcript.segments,
     }))
 }

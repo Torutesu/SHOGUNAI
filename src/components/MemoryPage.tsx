@@ -126,7 +126,7 @@ export default function MemoryPage() {
   }, [activeFilter]);
 
   const handleSearchClick = () => {
-    console.log("[SHOGUN] Memory search: coming soon");
+    // Memory search will be connected to semantic search API
   };
 
   const stats = [

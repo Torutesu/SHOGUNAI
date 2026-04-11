@@ -62,6 +62,26 @@ function OnboardingScreen({ onContinue }: { onContinue: () => void }) {
     return () => clearInterval(interval);
   }, [step]);
 
+  // Poll for screen recording on screen_recording step
+  useEffect(() => {
+    if (step !== "screen_recording") return;
+    let attempts = 0;
+    setScreenPollTimedOut(false);
+    const interval = setInterval(async () => {
+      attempts++;
+      const granted = await invoke<boolean>("check_screen_recording").catch(() => false);
+      if (granted) {
+        setScreenRecordingGranted(true);
+        clearInterval(interval);
+        goNext();
+      } else if (attempts >= 30) {
+        clearInterval(interval);
+        setScreenPollTimedOut(true);
+      }
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [step]);
+
   // Demo animation
   useEffect(() => {
     if (step !== "demo") return;
@@ -462,6 +482,123 @@ function OnboardingScreen({ onContinue }: { onContinue: () => void }) {
           </div>
         )}
 
+        {/* ── STEP 3.5: Screen Recording Permission ── */}
+        {step === "screen_recording" && (
+          <div className="animate-fadeIn" style={{ maxWidth: 440, textAlign: "center" }}>
+            <div
+              style={{
+                margin: "0 auto var(--space-lg)",
+                width: 64,
+                height: 64,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "1.5px solid var(--gold)",
+                borderRadius: "var(--radius-md)",
+              }}
+            >
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" style={{ color: "var(--gold)" }}>
+                <rect x="2" y="3" width="20" height="14" rx="2" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+                <line x1="12" y1="17" x2="12" y2="21" />
+              </svg>
+            </div>
+
+            <h2
+              style={{
+                fontSize: "var(--size-xl)",
+                fontWeight: 700,
+                letterSpacing: "0.2em",
+                color: "var(--text-gold)",
+                marginBottom: "var(--space-xs)",
+                fontFamily: "var(--font-sans)",
+              }}
+            >
+              {t("onboard.screen_title" as any) || "SCREEN RECORDING"}
+            </h2>
+            <p style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)", marginBottom: "var(--space-lg)" }}>
+              {t("onboard.screen_desc" as any) || "SHOGUN needs Screen Recording access to capture what's on your screen."}
+            </p>
+
+            <div
+              style={{
+                marginBottom: "var(--space-lg)",
+                padding: "var(--space-md)",
+                textAlign: "left",
+                fontSize: "var(--size-xs)",
+                lineHeight: 1.6,
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-md)",
+              }}
+            >
+              <p style={{ color: "var(--text-primary)", fontWeight: 600, marginBottom: "var(--space-sm)" }}>
+                How to enable:
+              </p>
+              <ol style={{ paddingLeft: "var(--space-md)", color: "var(--text-secondary)", display: "flex", flexDirection: "column", gap: 4 }}>
+                <li>Open System Settings &gt; Privacy & Security &gt; Screen Recording</li>
+                <li>Find SHOGUN in the list and toggle it on</li>
+                <li>You may need to restart SHOGUN after enabling</li>
+              </ol>
+              <p style={{ color: "var(--text-secondary)", marginTop: "var(--space-md)" }}>
+                Screen content is processed locally and never sent to external servers without your consent.
+              </p>
+            </div>
+
+            {screenPollTimedOut && (
+              <div
+                style={{
+                  marginBottom: "var(--space-md)",
+                  padding: "var(--space-md)",
+                  fontSize: "var(--size-xs)",
+                  textAlign: "left",
+                  background: "var(--gold-glow)",
+                  color: "var(--text-gold)",
+                  border: "1px solid var(--gold-dim)",
+                  borderRadius: "var(--radius-md)",
+                }}
+              >
+                Screen Recording permission not detected yet. You can skip and enable it later in System Settings.
+              </div>
+            )}
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-sm)" }}>
+              <PrimaryButton
+                onClick={() => {
+                  open("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+                }}
+                label={t("onboard.screen_open" as any) || "Open System Settings"}
+              />
+              <SecondaryButton
+                onClick={async () => {
+                  setChecking(true);
+                  const granted = await invoke<boolean>("check_screen_recording").catch(() => false);
+                  setChecking(false);
+                  setScreenRecordingGranted(granted);
+                  if (granted) goNext();
+                }}
+                label={checking ? (t("onboard.perm_checking") || "Checking...") : (t("onboard.screen_check" as any) || "I've enabled it")}
+              />
+              <button
+                onClick={goNext}
+                style={{
+                  padding: "var(--space-sm)",
+                  fontSize: "var(--size-xs)",
+                  color: "var(--text-secondary)",
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  transition: `opacity var(--transition-fast)`,
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.6")}
+                onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+              >
+                {t("onboard.skip")}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* ── STEP 4: API Key ── */}
         {step === "apikey" && (
           <div className="animate-fadeIn" style={{ maxWidth: 440, width: "100%", textAlign: "center" }}>
@@ -632,6 +769,13 @@ function OnboardingScreen({ onContinue }: { onContinue: () => void }) {
                 <span style={{ color: "var(--text-secondary)" }}>Accessibility</span>
                 <span style={{ color: accessGranted ? "var(--status-active)" : "var(--text-disabled)", fontWeight: 500 }}>
                   {accessGranted ? "\u2713 Enabled" : "\u2014 Skipped"}
+                </span>
+              </div>
+              <div style={{ height: 1, background: "var(--border-subtle)" }} />
+              <div className="flex items-center justify-between">
+                <span style={{ color: "var(--text-secondary)" }}>Screen Recording</span>
+                <span style={{ color: screenRecordingGranted ? "var(--status-active)" : "var(--text-disabled)", fontWeight: 500 }}>
+                  {screenRecordingGranted ? "\u2713 Enabled" : "\u2014 Skipped"}
                 </span>
               </div>
               <div style={{ height: 1, background: "var(--border-subtle)" }} />

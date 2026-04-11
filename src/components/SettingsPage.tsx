@@ -1,5 +1,6 @@
 import { useState, useEffect, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import { useI18n } from "../i18n";
 
 /* ── Types ── */
@@ -904,12 +905,31 @@ function SettingsPage({
                         headers: { Authorization: `Bearer ${token}` },
                       });
                       const data = await resp.json();
-                      if (data.url) window.open(data.url, "_blank");
+                      if (data.url) {
+                        await shellOpen(data.url).catch(() => window.open(data.url, "_blank"));
+                        // Poll for connection completion after OAuth redirect
+                        let attempts = 0;
+                        const poll = setInterval(async () => {
+                          attempts++;
+                          if (attempts > 30) { clearInterval(poll); setActionLoading(null); return; }
+                          try {
+                            const statusResp = await fetch(`${apiUrl}/auth/service/${integration.id}/status`, {
+                              headers: { Authorization: `Bearer ${token}` },
+                            });
+                            const statusData = await statusResp.json();
+                            if (statusData.connected) {
+                              clearInterval(poll);
+                              setConnectedServices((prev) => ({ ...prev, [integration.id]: true }));
+                              setActionLoading(null);
+                            }
+                          } catch { /* keep polling */ }
+                        }, 3000);
+                        return; // Don't clear actionLoading yet — poll handles it
+                      }
                     } catch {
                       /* ignore */
-                    } finally {
-                      setActionLoading(null);
                     }
+                    setActionLoading(null);
                   }}
                   style={{
                     background: "none",

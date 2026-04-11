@@ -9,6 +9,7 @@ mod sync;
 
 use auth::AuthManager;
 use capture::CaptureEngine;
+use capture::audio::AudioEngine;
 use commands::AppState;
 use settings::SettingsManager;
 use std::sync::Arc;
@@ -82,6 +83,7 @@ pub fn run() {
 
             let sync_engine = Arc::new(SyncEngine::new(db.clone(), settings_manager.clone()));
             let auth_manager = Arc::new(AuthManager::new());
+            let audio_engine = Arc::new(AudioEngine::new());
 
             // Configure auth from env (will be overridden by frontend)
             if let (Ok(url), Ok(key)) = (
@@ -98,6 +100,7 @@ pub fn run() {
                 settings: settings_manager,
                 sync_engine,
                 auth: auth_manager,
+                audio_engine,
             });
 
             // System tray — Kamon icon with context menu

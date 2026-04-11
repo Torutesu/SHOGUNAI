@@ -129,9 +129,9 @@ integrations.get("/auth/service/:id/callback", async (c) => {
     return c.json({ error: "Token exchange failed" }, 400);
   }
 
-  // Store token
+  // Store token (expires_at is BIGINT — Unix timestamp in ms)
   const expiresAt = tokenData.expires_in
-    ? new Date(Date.now() + tokenData.expires_in * 1000).toISOString()
+    ? Date.now() + tokenData.expires_in * 1000
     : null;
 
   await supabaseAdmin.from("service_tokens").upsert(

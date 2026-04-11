@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import { useI18n } from "../i18n";
 
 interface MeetingNote {
@@ -989,7 +990,7 @@ function MeetingNotesPage() {
                   </button>
                   <button
                     onClick={() => {
-                      import("@tauri-apps/plugin-shell").then(({ open }) => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")).catch(() => {});
+                      shellOpen("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars").catch(() => {});
                       setSetupStep(3);
                     }}
                     style={{
