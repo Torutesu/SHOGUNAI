@@ -270,27 +270,29 @@ function App() {
   // Check if semantic search is available (API URL configured + authenticated)
   const apiUrl = import.meta.env.VITE_API_URL || "";
   const semanticAvailable = !!apiUrl && !!authState?.is_authenticated && authState?.user_id !== "local";
+  const searchAbortRef = useRef<AbortController | null>(null);
 
   // Semantic search via cloud API
   const searchSemantic = useCallback(async (q: string, append = false) => {
     if (!apiUrl) return;
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = new AbortController();
     setSearchLoading(true);
     try {
       const token = await invoke<string>("get_access_token").catch(() => "");
       const offset = append ? captures.length : 0;
-      const mode = searchMode === "hybrid" ? "semantic" : "semantic";
       const resp = await fetch(
-        `${apiUrl}/search?q=${encodeURIComponent(q)}&mode=${mode}&limit=${PAGE_SIZE}&offset=${offset}`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        `${apiUrl}/search?q=${encodeURIComponent(q)}&mode=semantic&limit=${PAGE_SIZE}&offset=${offset}`,
+        { headers: { Authorization: `Bearer ${token}` }, signal: searchAbortRef.current.signal },
       );
       if (!resp.ok) throw new Error(`Search API error: ${resp.status}`);
       const data = await resp.json();
-      const results: Capture[] = (data.results || []).map((r: any) => ({
-        id: r.id || r.local_id || 0,
-        app_name: r.app_name || "",
-        window_title: r.window_title || "",
-        content: r.content || "",
-        captured_at: r.captured_at || "",
+      const results: Capture[] = (data.results ?? []).map((r: any) => ({
+        id: r.id ?? r.local_id ?? 0,
+        app_name: r.app_name ?? "",
+        window_title: r.window_title ?? "",
+        content: r.content ?? "",
+        captured_at: r.captured_at ?? "",
       }));
       if (append) {
         setCaptures((prev) => [...prev, ...results]);
@@ -299,13 +301,13 @@ function App() {
       }
       setHasMore(results.length >= PAGE_SIZE);
     } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
       console.error("Semantic search failed, falling back to local:", e);
-      // Fallback to local search
       search(q, append);
     } finally {
       setSearchLoading(false);
     }
-  }, [apiUrl, captures.length, searchMode]);
+  }, [apiUrl, captures.length]);
 
   // Local text search
   const search = useCallback(async (q: string, append = false) => {
@@ -328,6 +330,9 @@ function App() {
 
   // Hybrid search: local first, then merge semantic results
   const searchHybrid = useCallback(async (q: string, append = false) => {
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = new AbortController();
+    const signal = searchAbortRef.current.signal;
     setSearchLoading(true);
     try {
       const offset = append ? captures.length : 0;
@@ -339,16 +344,16 @@ function App() {
           const token = await invoke<string>("get_access_token").catch(() => "");
           const resp = await fetch(
             `${apiUrl}/search?q=${encodeURIComponent(q)}&mode=semantic&limit=${PAGE_SIZE}&offset=${offset}`,
-            { headers: { Authorization: `Bearer ${token}` } },
+            { headers: { Authorization: `Bearer ${token}` }, signal },
           );
           if (!resp.ok) return [];
           const data = await resp.json();
-          return (data.results || []).map((r: any) => ({
-            id: r.id || r.local_id || 0,
-            app_name: r.app_name || "",
-            window_title: r.window_title || "",
-            content: r.content || "",
-            captured_at: r.captured_at || "",
+          return (data.results ?? []).map((r: any) => ({
+            id: r.id ?? r.local_id ?? 0,
+            app_name: r.app_name ?? "",
+            window_title: r.window_title ?? "",
+            content: r.content ?? "",
+            captured_at: r.captured_at ?? "",
           }));
         })(),
       ]);

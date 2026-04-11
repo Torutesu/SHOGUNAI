@@ -125,6 +125,19 @@ function AgentsPage({ onBack }: { onBack: () => void }) {
     loadRuns();
   }, [loadAgents, loadRuns]);
 
+  // Sync preset enabled state with API agents
+  useEffect(() => {
+    const activePresetIds = new Set<string>();
+    for (const agent of agents) {
+      for (const [presetId, config] of Object.entries(PRESET_CONFIGS)) {
+        if (agent.name === config.name) {
+          activePresetIds.add(presetId);
+        }
+      }
+    }
+    setEnabledPresets(activePresetIds);
+  }, [agents]);
+
   const handleSave = async () => {
     if (!editing?.name?.trim() || !editing?.instructions?.trim()) {
       setError(t("agents.name_required"));
@@ -264,16 +277,17 @@ function AgentsPage({ onBack }: { onBack: () => void }) {
           (a) => a.name === PRESET_CONFIGS[presetId]?.name
         );
         if (presetAgent) {
-          await fetch(`${apiUrl}/agents/${presetAgent.id}`, {
+          const resp = await fetch(`${apiUrl}/agents/${presetAgent.id}`, {
             method: "DELETE",
             headers: { Authorization: `Bearer ${token}` },
           });
+          if (!resp.ok) throw new Error(`Delete failed: ${resp.status}`);
         }
       } else {
         // Create the preset agent
         const config = PRESET_CONFIGS[presetId];
         if (config) {
-          await fetch(`${apiUrl}/agents`, {
+          const resp = await fetch(`${apiUrl}/agents`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -287,9 +301,10 @@ function AgentsPage({ onBack }: { onBack: () => void }) {
               tools: config.tools,
             }),
           });
+          if (!resp.ok) throw new Error(`Create failed: ${resp.status}`);
         }
       }
-      loadAgents();
+      await loadAgents();
     } catch (e) {
       // Revert optimistic update on failure
       setEnabledPresets((prev) => {

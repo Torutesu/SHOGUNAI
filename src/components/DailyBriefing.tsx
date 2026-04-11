@@ -1,54 +1,98 @@
 import { useI18n } from "../i18n";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { invoke } from "@tauri-apps/api/core";
 
 interface DailyBriefingProps {
   open: boolean;
   onClose: () => void;
 }
 
-const placeholderMeetings = [
-  {
-    title: "Product Sync",
-    time: "10:00 AM - 10:30 AM",
-    note: "Review Q2 roadmap priorities and discuss the new onboarding flow redesign timeline.",
-  },
-  {
-    title: "1:1 with Tanaka-san",
-    time: "2:00 PM - 2:30 PM",
-    note: "Follow up on last week's sprint retro action items and team hiring plan.",
-  },
-  {
-    title: "Design Review",
-    time: "4:00 PM - 4:45 PM",
-    note: "Review new dashboard mockups. Prepare feedback on the data visualization components.",
-  },
+interface DigestData {
+  summary: string;
+  highlights: string[];
+  meetings: { title: string; time: string; note: string }[];
+  tasks: { label: string; done: boolean }[];
+  emails: { sender: string; subject: string; snippet: string }[];
+  agent_activity: string[];
+}
+
+const PLACEHOLDER_MEETINGS = [
+  { title: "Product Sync", time: "10:00 AM - 10:30 AM", note: "Review Q2 roadmap priorities and discuss the new onboarding flow redesign timeline." },
+  { title: "1:1 with Tanaka-san", time: "2:00 PM - 2:30 PM", note: "Follow up on last week's sprint retro action items and team hiring plan." },
+  { title: "Design Review", time: "4:00 PM - 4:45 PM", note: "Review new dashboard mockups. Prepare feedback on the data visualization components." },
 ];
 
-const placeholderTasks = [
+const PLACEHOLDER_TASKS = [
   { label: "Finalize API spec for agent pipeline", done: false },
   { label: "Reply to investor update email", done: false },
   { label: "Update onboarding copy for v2 launch", done: true },
   { label: "Review PR #247 - auth flow refactor", done: false },
 ];
 
-const placeholderEmails = [
-  {
-    sender: "Yamamoto Kenji",
-    subject: "Re: Partnership proposal",
-    snippet: "Thanks for the call yesterday. I've attached the revised terms based on our discussion. Let me know if you'd like to schedule a follow-up.",
-  },
-  {
-    sender: "Sarah Chen",
-    subject: "Q2 budget approval needed",
-    snippet: "Hi, the finance team needs your sign-off on the Q2 marketing budget by EOD tomorrow. I've highlighted the key changes from Q1.",
-  },
+const PLACEHOLDER_EMAILS = [
+  { sender: "Yamamoto Kenji", subject: "Re: Partnership proposal", snippet: "Thanks for the call yesterday. I've attached the revised terms based on our discussion. Let me know if you'd like to schedule a follow-up." },
+  { sender: "Sarah Chen", subject: "Q2 budget approval needed", snippet: "Hi, the finance team needs your sign-off on the Q2 marketing budget by EOD tomorrow. I've highlighted the key changes from Q1." },
 ];
 
 export default function DailyBriefing({ open, onClose }: DailyBriefingProps) {
   const { t, locale } = useI18n();
+  const [digest, setDigest] = useState<DigestData | null>(null);
+  const [digestLoading, setDigestLoading] = useState(false);
+  const [digestError, setDigestError] = useState(false);
+
+  // Use real data if available, otherwise placeholders
+  const meetings = digest?.meetings?.length ? digest.meetings : PLACEHOLDER_MEETINGS;
+  const tasks = digest?.tasks?.length ? digest.tasks : PLACEHOLDER_TASKS;
+  const emails = digest?.emails?.length ? digest.emails : PLACEHOLDER_EMAILS;
+
   const [checkedTasks, setCheckedTasks] = useState<Set<number>>(
-    new Set(placeholderTasks.map((task, i) => (task.done ? i : -1)).filter((i) => i >= 0))
+    new Set(tasks.map((task, i) => (task.done ? i : -1)).filter((i) => i >= 0))
   );
+
+  // Fetch digest from API
+  const fetchDigest = useCallback(async () => {
+    const apiUrl = import.meta.env.VITE_API_URL;
+    if (!apiUrl) return;
+
+    setDigestLoading(true);
+    setDigestError(false);
+    try {
+      const token = await invoke<string>("get_access_token").catch(() => "");
+      if (!token) return;
+
+      const resp = await fetch(`${apiUrl}/digest/today`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!resp.ok) throw new Error(`Digest API error: ${resp.status}`);
+
+      const data = await resp.json();
+      if (data.digest) {
+        setDigest({
+          summary: data.digest.summary ?? "",
+          highlights: data.digest.highlights ?? [],
+          meetings: data.digest.meetings_today ?? [],
+          tasks: data.digest.action_items?.map((item: string) => ({ label: item, done: false })) ?? [],
+          emails: data.digest.priority_emails ?? [],
+          agent_activity: data.digest.agent_activity ?? [],
+        });
+      }
+    } catch (e) {
+      console.error("Digest fetch failed, using placeholders:", e);
+      setDigestError(true);
+    } finally {
+      setDigestLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open) fetchDigest();
+  }, [open, fetchDigest]);
+
+  // Reset checked tasks when digest data changes (tasks is derived from digest)
+  useEffect(() => {
+    const currentTasks = digest?.tasks?.length ? digest.tasks : PLACEHOLDER_TASKS;
+    setCheckedTasks(new Set(currentTasks.map((task, i) => (task.done ? i : -1)).filter((i) => i >= 0)));
+  }, [digest]);
 
   if (!open) return null;
 
@@ -152,10 +196,55 @@ export default function DailyBriefing({ open, onClose }: DailyBriefingProps) {
           {t("briefing.greeting")}
         </div>
 
+        {/* Loading state */}
+        {digestLoading && (
+          <div
+            className="shimmer"
+            style={{
+              height: 60,
+              borderRadius: "var(--radius-md)",
+              marginBottom: "var(--space-lg)",
+            }}
+          />
+        )}
+
+        {/* Summary from digest API */}
+        {digest?.summary && (
+          <div
+            className="animate-stagger"
+            style={{
+              marginBottom: "var(--space-lg)",
+              padding: "var(--space-md)",
+              background: "var(--gold-glow)",
+              border: "1px solid var(--gold-dim)",
+              borderRadius: "var(--radius-md)",
+              fontSize: "var(--size-sm)",
+              color: "var(--text-primary)",
+              lineHeight: 1.6,
+            }}
+          >
+            {digest.summary}
+          </div>
+        )}
+
+        {/* Placeholder indicator */}
+        {digestError && !digest && (
+          <div
+            style={{
+              marginBottom: "var(--space-md)",
+              fontSize: "var(--size-xs)",
+              color: "var(--text-disabled)",
+              textAlign: "center",
+            }}
+          >
+            Showing preview data. Connect your accounts for real briefings.
+          </div>
+        )}
+
         {/* Section 1: Today's Meetings */}
         <div className="animate-stagger stagger-1" style={{ marginBottom: "var(--space-lg)" }}>
           <div style={sectionLabel}>{t("briefing.meetings")}</div>
-          {placeholderMeetings.map((meeting, i) => (
+          {meetings.map((meeting, i) => (
             <div key={i} style={cardStyle}>
               <div
                 style={{
@@ -196,7 +285,7 @@ export default function DailyBriefing({ open, onClose }: DailyBriefingProps) {
         {/* Section 2: Leftover Tasks */}
         <div className="animate-stagger stagger-2" style={{ marginBottom: "var(--space-lg)" }}>
           <div style={sectionLabel}>{t("briefing.leftover")}</div>
-          {placeholderTasks.map((task, i) => {
+          {tasks.map((task, i) => {
             const checked = checkedTasks.has(i);
             return (
               <div
@@ -245,7 +334,7 @@ export default function DailyBriefing({ open, onClose }: DailyBriefingProps) {
         {/* Section 3: Priority Replies */}
         <div className="animate-stagger stagger-3" style={{ marginBottom: "var(--space-lg)" }}>
           <div style={sectionLabel}>{t("briefing.priority_replies")}</div>
-          {placeholderEmails.map((email, i) => (
+          {emails.map((email, i) => (
             <div
               key={i}
               style={{

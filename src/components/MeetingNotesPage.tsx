@@ -58,7 +58,15 @@ function MeetingNotesPage() {
 
   const startRecording = async () => {
     setError(null);
-    invoke("start_meeting_recording").catch(() => {});
+    try {
+      await invoke("start_meeting_recording");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      // Show error but still enter recording mode (recording is stubbed)
+      if (msg.includes("microphone") || msg.includes("permission")) {
+        setError(t("meetings.mic_required" as any) || "Microphone access required. Check System Preferences > Privacy > Microphone.");
+      }
+    }
     setRecording(true);
     setRecordingTime(0);
     setNoteContent("");

@@ -23,6 +23,7 @@ function CaptureDetail({
   const [copied, setCopied] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(capture.content);
@@ -32,13 +33,14 @@ function CaptureDetail({
 
   const handleDelete = async () => {
     setDeleting(true);
+    setDeleteError(null);
     try {
       await invoke("delete_capture", { id: capture.id });
       onDelete(capture.id);
     } catch (e) {
       console.error("Delete failed:", e);
+      setDeleteError(e instanceof Error ? e.message : "Failed to delete capture");
       setDeleting(false);
-      setShowDeleteConfirm(false);
     }
   };
 
@@ -169,6 +171,21 @@ function CaptureDetail({
             <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", marginBottom: "var(--space-md)" }}>
               {t("detail.delete_confirm")}
             </p>
+            {deleteError && (
+              <p
+                className="animate-slideUp"
+                style={{
+                  fontSize: "var(--size-xs)",
+                  color: "var(--status-error)",
+                  background: "rgba(184, 68, 85, 0.1)",
+                  padding: "var(--space-xs) var(--space-sm)",
+                  borderRadius: "var(--radius-sm)",
+                  marginBottom: "var(--space-sm)",
+                }}
+              >
+                {deleteError}
+              </p>
+            )}
             <div className="flex justify-end" style={{ gap: "var(--space-sm)" }}>
               <button
                 onClick={() => setShowDeleteConfirm(false)}

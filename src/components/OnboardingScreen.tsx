@@ -3,8 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-shell";
 import { useI18n } from "../i18n";
 
-type Step = "welcome" | "demo" | "permissions" | "apikey" | "ready";
-const STEPS: Step[] = ["welcome", "demo", "permissions", "apikey", "ready"];
+type Step = "welcome" | "demo" | "permissions" | "screen_recording" | "apikey" | "ready";
+const STEPS: Step[] = ["welcome", "demo", "permissions", "screen_recording", "apikey", "ready"];
 
 function OnboardingScreen({ onContinue }: { onContinue: () => void }) {
   const { t } = useI18n();
@@ -12,6 +12,8 @@ function OnboardingScreen({ onContinue }: { onContinue: () => void }) {
   const [checking, setChecking] = useState(false);
   const [pollTimedOut, setPollTimedOut] = useState(false);
   const [accessGranted, setAccessGranted] = useState(false);
+  const [screenRecordingGranted, setScreenRecordingGranted] = useState(false);
+  const [screenPollTimedOut, setScreenPollTimedOut] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [apiProvider, setApiProvider] = useState<"anthropic" | "openai" | "google">("anthropic");
   const [keySaved, setKeySaved] = useState(false);
