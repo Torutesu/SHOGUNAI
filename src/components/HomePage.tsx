@@ -36,9 +36,13 @@ const SettingsIcon = () => (
   </svg>
 );
 
-const AgentIcon = () => (
+const TelescopeIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+    <path d="M6 21l6-5 6 5" />
+    <path d="M12 16V9" />
+    <path d="M2.5 10.5L9 7l2.5 5-6.5 3.5z" />
+    <path d="M9 7l4-2.5 2.5 5L11.5 12" />
+    <path d="M13 4.5l4-2 2.5 5-4 2" />
   </svg>
 );
 
@@ -134,6 +138,52 @@ function AppIconSquare({ color }: { color: string }) {
   );
 }
 
+// ── Attach menu item ──
+
+function AttachMenuItem({
+  icon,
+  label,
+  onClick,
+  disabled = false,
+}: {
+  icon: string;
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        width: "100%",
+        padding: "10px 16px",
+        background: "transparent",
+        border: "none",
+        color: disabled ? "var(--text-tertiary)" : "var(--text-primary)",
+        fontSize: "var(--size-sm)",
+        cursor: disabled ? "default" : "pointer",
+        textAlign: "left",
+        fontFamily: "var(--font-sans)",
+        transition: "background var(--transition-fast)",
+        opacity: disabled ? 0.5 : 1,
+      }}
+      onMouseEnter={(e) => {
+        if (!disabled) e.currentTarget.style.background = "var(--bg-surface-alt)";
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.background = "transparent";
+      }}
+    >
+      <span style={{ fontSize: 16, lineHeight: 1, flexShrink: 0 }}>{icon}</span>
+      <span>{label}</span>
+    </button>
+  );
+}
+
 // ── Input card ──
 
 function InputCard({
@@ -145,8 +195,13 @@ function InputCard({
   onSend,
   loading,
   onStop,
-  liteMode,
-  setLiteMode,
+  deepResearch,
+  setDeepResearch,
+  isRecording,
+  onStartVoice,
+  onStopVoice,
+  onOpenSettings,
+  onAttach,
   inputRef,
   t,
 }: {
@@ -158,12 +213,31 @@ function InputCard({
   onSend: () => void;
   loading: boolean;
   onStop: () => void;
-  liteMode: boolean;
-  setLiteMode: (v: boolean) => void;
+  deepResearch: boolean;
+  setDeepResearch: (v: boolean) => void;
+  isRecording: boolean;
+  onStartVoice: () => void;
+  onStopVoice: () => void;
+  onOpenSettings?: () => void;
+  onAttach: () => void;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
   t: (key: any) => string;
 }) {
   const isEmpty = !inputValue.trim();
+  const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const attachMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close attach menu on outside click
+  useEffect(() => {
+    if (!attachMenuOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (attachMenuRef.current && !attachMenuRef.current.contains(e.target as Node)) {
+        setAttachMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [attachMenuOpen]);
 
   return (
     <div
@@ -173,8 +247,9 @@ function InputCard({
         background: "var(--bg-surface)",
         border: `1px solid ${inputFocused ? "var(--gold-dim)" : "var(--border)"}`,
         borderRadius: "var(--radius-lg)",
-        overflow: "hidden",
+        overflow: "visible",
         transition: "border-color var(--transition-fast)",
+        position: "relative",
       }}
     >
       {/* Textarea */}
@@ -201,6 +276,31 @@ function InputCard({
         }}
       />
 
+      {/* Recording indicator */}
+      {isRecording && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "0 18px 8px",
+            fontSize: "var(--size-xs)",
+            color: "var(--status-error)",
+          }}
+        >
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: "50%",
+              background: "var(--status-error)",
+              animation: "pulse 1.2s ease-in-out infinite",
+            }}
+          />
+          Recording...
+        </div>
+      )}
+
       {/* Toolbar row */}
       <div
         style={{
@@ -211,40 +311,89 @@ function InputCard({
           gap: 6,
         }}
       >
-        {/* Left side */}
-        <ToolbarIconButton bordered title="Attach">
-          <PlusIcon />
-        </ToolbarIconButton>
+        {/* + Attach menu */}
+        <div ref={attachMenuRef} style={{ position: "relative" }}>
+          <ToolbarIconButton
+            bordered
+            title="Attach"
+            onClick={() => setAttachMenuOpen(!attachMenuOpen)}
+          >
+            <PlusIcon />
+          </ToolbarIconButton>
 
-        <ToolbarIconButton title="Settings">
+          {attachMenuOpen && (
+            <div
+              style={{
+                position: "absolute",
+                bottom: "100%",
+                left: 0,
+                marginBottom: 4,
+                width: 240,
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius-lg)",
+                boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+                padding: "4px 0",
+                zIndex: 100,
+              }}
+            >
+              <AttachMenuItem
+                icon="\uD83D\uDCCE"
+                label="Attach file"
+                onClick={() => {
+                  setAttachMenuOpen(false);
+                  onAttach();
+                }}
+              />
+              <AttachMenuItem
+                icon="\uD83D\uDDBC\uFE0F"
+                label="Create Image (coming soon)"
+                disabled
+              />
+              <AttachMenuItem
+                icon="\u2699\uFE0F"
+                label="Manage integrations"
+                onClick={() => {
+                  setAttachMenuOpen(false);
+                  onOpenSettings?.();
+                }}
+              />
+              <AttachMenuItem
+                icon="\uD83D\uDCE7"
+                label="Connect Gmail"
+                onClick={() => {
+                  setAttachMenuOpen(false);
+                  onOpenSettings?.();
+                }}
+              />
+              <AttachMenuItem
+                icon="\uD83D\uDCC5"
+                label="Connect Google Calendar"
+                onClick={() => {
+                  setAttachMenuOpen(false);
+                  onOpenSettings?.();
+                }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Settings */}
+        <ToolbarIconButton title="Settings" onClick={() => onOpenSettings?.()}>
           <SettingsIcon />
         </ToolbarIconButton>
 
-        {/* Lite pill toggle */}
-        <button
-          onClick={() => setLiteMode(!liteMode)}
+        {/* Deep Research toggle */}
+        <ToolbarIconButton
+          title="Deep Research — thorough analysis using your full Work Memory"
+          onClick={() => setDeepResearch(!deepResearch)}
           style={{
-            background: liteMode ? "var(--gold)" : "transparent",
-            color: liteMode ? "#0A0A0A" : "var(--text-secondary)",
-            border: liteMode ? "1px solid var(--gold)" : "1px solid var(--border)",
-            borderRadius: "var(--radius-full)",
-            padding: "4px 12px",
-            fontSize: "var(--size-xs)",
-            fontWeight: 500,
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-            lineHeight: 1,
-            transition: "all var(--transition-fast)",
+            color: deepResearch ? "var(--gold)" : "var(--text-secondary)",
+            border: deepResearch ? "1px solid var(--gold)" : "none",
+            borderRadius: "var(--radius-md)",
           }}
         >
-          <span style={{ fontSize: 9 }}>&#9670;</span>
-          Lite
-        </button>
-
-        <ToolbarIconButton title="Agent">
-          <AgentIcon />
+          <TelescopeIcon />
         </ToolbarIconButton>
 
         {/* Spacer */}
@@ -268,8 +417,17 @@ function InputCard({
           </button>
         )}
 
-        {/* Mic icon */}
-        <ToolbarIconButton title="Voice input" style={{ color: "var(--text-secondary)" }}>
+        {/* Mic button */}
+        <ToolbarIconButton
+          title={isRecording ? "Stop recording" : "Voice input"}
+          onClick={isRecording ? onStopVoice : onStartVoice}
+          style={{
+            color: isRecording ? "#fff" : "var(--text-secondary)",
+            background: isRecording ? "var(--status-error)" : "transparent",
+            borderRadius: isRecording ? "50%" : "var(--radius-md)",
+            animation: isRecording ? "pulse 1.2s ease-in-out infinite" : "none",
+          }}
+        >
           <MicIcon />
         </ToolbarIconButton>
 
@@ -298,6 +456,14 @@ function InputCard({
           <ArrowUpIcon />
         </button>
       </div>
+
+      {/* Pulse animation */}
+      <style>{`
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.4; }
+        }
+      `}</style>
     </div>
   );
 }
@@ -311,10 +477,11 @@ export default function HomePage({
   onTitleChange,
   onOpenSettings,
 }: HomePageProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [inputValue, setInputValue] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
-  const [liteMode, setLiteMode] = useState(false);
+  const [deepResearch, setDeepResearch] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
   const [loading, setLoading] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
   const [chatSettings, setChatSettings] = useState<ChatSettings | null>(null);
@@ -329,12 +496,54 @@ export default function HomePage({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const suggestions = [
     "Refine SHOGUN's pricing and architecture",
     "Summarize my key meetings this week",
     "Suggest a wind-down ritual for today",
   ];
+
+  // Voice input
+  const startVoiceInput = async () => {
+    try {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (!SpeechRecognition) { console.log("Speech recognition not supported"); return; }
+      const recognition = new SpeechRecognition();
+      recognition.lang = locale === "ja" ? "ja-JP" : "en-US";
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.onresult = (event: any) => {
+        const text = event.results[0][0].transcript;
+        setInputValue((prev) => prev + text);
+      };
+      recognition.onerror = () => setIsRecording(false);
+      recognition.onend = () => setIsRecording(false);
+      setIsRecording(true);
+      recognition.start();
+      recognitionRef.current = recognition;
+    } catch { console.error("Voice input failed"); }
+  };
+
+  const stopVoiceInput = () => {
+    recognitionRef.current?.stop();
+    setIsRecording(false);
+  };
+
+  const handleAttach = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      // File selected — future: handle file upload/attachment
+      console.log("File selected:", files[0].name);
+    }
+    // Reset input so same file can be selected again
+    e.target.value = "";
+  };
 
   // Load API key settings
   useEffect(() => {
@@ -435,7 +644,11 @@ export default function HomePage({
       );
     }
 
-    const systemPrompt = `You are SHOGUN, an AI assistant with access to the user's Work Memory — everything they've seen on their screen. Use this context to give informed, specific answers. Be concise and actionable.
+    const deepResearchPrefix = deepResearch
+      ? "You are in Deep Research mode. Provide thorough, comprehensive analysis. Use all available Work Memory context. Structure your response with headers, bullet points, and detailed explanations.\n\n"
+      : "";
+
+    const systemPrompt = `${deepResearchPrefix}You are SHOGUN, an AI assistant with access to the user's Work Memory — everything they've seen on their screen. Use this context to give informed, specific answers. Be concise and actionable.
 
 Here is the user's recent Work Memory:
 
@@ -601,6 +814,16 @@ ${context}`;
 
   const hasMessages = messages.length > 0 || loading;
 
+  // Hidden file input for attach
+  const fileInput = (
+    <input
+      type="file"
+      ref={fileInputRef}
+      style={{ display: "none" }}
+      onChange={handleFileChange}
+    />
+  );
+
   // ── Empty state (Littlebird home) ──
   if (!hasMessages) {
     return (
@@ -612,6 +835,7 @@ ${context}`;
           overflow: "hidden",
         }}
       >
+        {fileInput}
         {/* Scrollable content area */}
         <div
           style={{
@@ -650,8 +874,13 @@ ${context}`;
             onSend={() => sendMessage(inputValue)}
             loading={loading}
             onStop={handleStop}
-            liteMode={liteMode}
-            setLiteMode={setLiteMode}
+            deepResearch={deepResearch}
+            setDeepResearch={setDeepResearch}
+            isRecording={isRecording}
+            onStartVoice={startVoiceInput}
+            onStopVoice={stopVoiceInput}
+            onOpenSettings={onOpenSettings}
+            onAttach={handleAttach}
             inputRef={inputRef}
             t={t}
           />
@@ -817,6 +1046,7 @@ ${context}`;
         overflow: "hidden",
       }}
     >
+      {fileInput}
       {/* Top bar with thread title */}
       <div
         style={{
@@ -1032,8 +1262,13 @@ ${context}`;
           onSend={() => sendMessage(inputValue)}
           loading={loading}
           onStop={handleStop}
-          liteMode={liteMode}
-          setLiteMode={setLiteMode}
+          deepResearch={deepResearch}
+          setDeepResearch={setDeepResearch}
+          isRecording={isRecording}
+          onStartVoice={startVoiceInput}
+          onStopVoice={stopVoiceInput}
+          onOpenSettings={onOpenSettings}
+          onAttach={handleAttach}
           inputRef={inputRef}
           t={t}
         />
