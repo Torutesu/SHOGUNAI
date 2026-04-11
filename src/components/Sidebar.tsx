@@ -1,8 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useI18n } from "../i18n";
 
 export type Page = "thread" | "search" | "agents" | "memory" | "meetings" | "routines" | "settings";
+
+export interface ThreadItem {
+  id: string;
+  title: string;
+}
 
 interface SidebarProps {
   currentPage: Page;
@@ -10,42 +15,25 @@ interface SidebarProps {
   isCapturing: boolean;
   email?: string | null;
   onSignOut?: () => void;
+  threads?: ThreadItem[];
+  activeThreadId?: string;
+  onSelectThread?: (id: string) => void;
+  onNewThread?: () => void;
 }
 
-interface RecentItem {
-  id: string;
-  title: string;
-}
-
-function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: SidebarProps) {
+function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threads = [], activeThreadId, onSelectThread, onNewThread }: SidebarProps) {
   const { t } = useI18n();
-  const [recents, setRecents] = useState<RecentItem[]>([]);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showContextPanel, setShowContextPanel] = useState(false);
   const [pauseSubmenu, setPauseSubmenu] = useState(false);
   const [deleteSubmenu, setDeleteSubmenu] = useState(false);
 
-  useEffect(() => {
-    invoke<Array<{ id: number; app_name: string; window_title: string; content: string }>>(
-      "get_recent_captures",
-      { limit: 20 },
-    )
-      .then((captures) => {
-        // Extract unique app_name values (first 5)
-        const seen = new Set<string>();
-        const items: RecentItem[] = [];
-        for (const c of captures) {
-          const name = c.app_name;
-          if (name && !seen.has(name)) {
-            seen.add(name);
-            items.push({ id: String(c.id), title: name });
-          }
-          if (items.length >= 5) break;
-        }
-        setRecents(items);
-      })
-      .catch(() => {});
-  }, [currentPage]);
+  const handleNewThread = () => {
+    if (onNewThread) {
+      onNewThread();
+    }
+    onNavigate("thread");
+  };
 
   return (
     <div
@@ -79,7 +67,7 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
 
       {/* Navigation */}
       <nav className="space-y-px">
-        <NavItem icon={<PlusIcon />} label={t("sidebar.new_thread")} active={currentPage === "thread"} onClick={() => onNavigate("thread")} />
+        <NavItem icon={<PlusIcon />} label={t("sidebar.new_thread")} active={false} onClick={handleNewThread} />
         <NavItem icon={<SearchIcon />} label={t("sidebar.search")} active={currentPage === "search"} onClick={() => onNavigate("search")} shortcut="⌘K" />
         <NavItem icon={<AgentIcon />} label={t("sidebar.agents")} active={currentPage === "agents"} onClick={() => onNavigate("agents")} />
         <NavItem icon={<MemoryIcon />} label={t("sidebar.memory")} active={currentPage === "memory"} onClick={() => onNavigate("memory")} />
@@ -89,26 +77,40 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
 
       <div className="my-3 h-px" style={{ background: "var(--border)" }} />
 
-      {/* Recents */}
+      {/* Recents — thread titles */}
       <div className="flex-1 overflow-y-auto px-1">
         <p style={{ fontSize: "var(--size-xs)", fontWeight: 600, color: "var(--text-disabled)", letterSpacing: "0.06em", padding: "var(--space-md) var(--space-sm) var(--space-xs)" }}>
           RECENTS
         </p>
         <div className="space-y-px">
-          {recents.map((item) => (
+          {threads.map((thread) => (
             <button
-              key={item.id}
+              key={thread.id}
               className="w-full text-left truncate flex items-center gap-2"
-              style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", height: 28, padding: "0 var(--space-sm)", borderRadius: "var(--radius-md)", transition: "background var(--transition-fast)" }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-              onClick={() => onNavigate("search")}
+              style={{
+                fontSize: "var(--size-sm)",
+                color: activeThreadId === thread.id ? "var(--text-primary)" : "var(--text-secondary)",
+                height: 32,
+                padding: "0 var(--space-sm)",
+                borderRadius: "var(--radius-md)",
+                background: activeThreadId === thread.id ? "var(--bg-surface)" : "transparent",
+                transition: "background var(--transition-fast)",
+              }}
+              onMouseEnter={(e) => {
+                if (activeThreadId !== thread.id) e.currentTarget.style.background = "var(--bg-surface-alt)";
+              }}
+              onMouseLeave={(e) => {
+                if (activeThreadId !== thread.id) e.currentTarget.style.background = "transparent";
+              }}
+              onClick={() => {
+                if (onSelectThread) onSelectThread(thread.id);
+                onNavigate("thread");
+              }}
             >
-              <span style={{ width: 6, height: 6, borderRadius: "var(--radius-full)", background: "var(--text-disabled)", flexShrink: 0 }} />
-              {item.title}
+              <span className="truncate">{thread.title}</span>
             </button>
           ))}
-          {recents.length === 0 && (
+          {threads.length === 0 && (
             <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", padding: "var(--space-xs) var(--space-sm)", opacity: 0.6 }}>
               {t("sidebar.no_recent")}
             </p>
@@ -118,17 +120,30 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
 
       {/* Bottom */}
       <div className="mt-auto space-y-2">
-        {/* Memory badge */}
+        {/* Context enabled — simple row (Littlebird style) */}
         <button
           className="flex items-center gap-2 w-full text-left"
-          style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "var(--space-sm)", cursor: "pointer", transition: "background var(--transition-fast)" }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
-          onMouseLeave={(e) => (e.currentTarget.style.background = "var(--bg-surface)")}
+          style={{
+            background: "transparent",
+            border: "none",
+            padding: "var(--space-sm)",
+            cursor: "pointer",
+            transition: "opacity var(--transition-fast)",
+          }}
           onClick={() => setShowContextPanel((v) => !v)}
         >
-          <span style={{ width: 8, height: 8, borderRadius: "var(--radius-full)", background: isCapturing ? "var(--status-active)" : "var(--text-disabled)", flexShrink: 0 }} className={isCapturing ? "animate-pulse" : ""} />
-          <span style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>
-            {isCapturing ? t("sidebar.memory_active") : t("sidebar.memory_paused")}
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: "var(--radius-full)",
+              background: isCapturing ? "var(--status-active)" : "var(--text-disabled)",
+              flexShrink: 0,
+            }}
+            className={isCapturing ? "animate-pulse" : ""}
+          />
+          <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}>
+            {isCapturing ? t("sidebar.context_on") : t("sidebar.context_off")}
           </span>
         </button>
 
@@ -148,7 +163,7 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
               <p className="truncate" style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)" }}>{email || t("sidebar.local_user")}</p>
               <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>{email ? "Standard" : t("sidebar.local")}</p>
             </div>
-            <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)" }}>▾</span>
+            <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)" }}>&#9662;</span>
           </button>
         </div>
       </div>
@@ -163,7 +178,7 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
               <p style={{ fontSize: "var(--size-sm)", fontWeight: 600, color: "var(--text-primary)", marginBottom: 4 }}>Context Awareness</p>
               <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", lineHeight: 1.4 }}>
                 SHOGUN remembers your work across apps, no integrations needed.{" "}
-                <a href="https://syogun.com/help/context" target="_blank" rel="noopener noreferrer" style={{ color: "var(--text-gold)", textDecoration: "underline" }}>Learn more ↗</a>
+                <a href="https://syogun.com/help/context" target="_blank" rel="noopener noreferrer" style={{ color: "var(--text-gold)", textDecoration: "underline" }}>Learn more</a>
               </p>
             </div>
 
@@ -177,7 +192,7 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
                 onClick={() => { setPauseSubmenu((v) => !v); setDeleteSubmenu(false); }}
               >
                 <span>{t("settings.pause_context")}</span>
-                <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", transform: pauseSubmenu ? "rotate(90deg)" : "none", transition: "transform var(--transition-fast)" }}>›</span>
+                <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", transform: pauseSubmenu ? "rotate(90deg)" : "none", transition: "transform var(--transition-fast)" }}>&#8250;</span>
               </button>
               {pauseSubmenu && (
                 <div style={{ paddingLeft: "var(--space-sm)", paddingTop: 4 }} className="space-y-px">
@@ -205,7 +220,7 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
                 onClick={() => { setDeleteSubmenu((v) => !v); setPauseSubmenu(false); }}
               >
                 <span>{t("settings.delete_data")}</span>
-                <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", transform: deleteSubmenu ? "rotate(90deg)" : "none", transition: "transform var(--transition-fast)" }}>›</span>
+                <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", transform: deleteSubmenu ? "rotate(90deg)" : "none", transition: "transform var(--transition-fast)" }}>&#8250;</span>
               </button>
               {deleteSubmenu && (
                 <div style={{ paddingLeft: "var(--space-sm)", paddingTop: 4 }} className="space-y-px">

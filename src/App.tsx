@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { LanguageToggle } from "./i18n";
 import Sidebar, { type Page as SidebarPage } from "./components/Sidebar";
-import HomePage from "./components/HomePage";
+import HomePage, { type Message } from "./components/HomePage";
 import SearchBar from "./components/SearchBar";
 import CaptureList from "./components/CaptureList";
 import CaptureDetail from "./components/CaptureDetail";
@@ -31,6 +31,16 @@ interface AuthState {
   email: string | null;
 }
 
+interface Thread {
+  id: string;
+  title: string;
+  messages: Message[];
+}
+
+function generateId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
 function App() {
   const [page, setPage] = useState<Page>("thread");
   const [authState, setAuthState] = useState<AuthState | null>(null);
@@ -44,6 +54,78 @@ function App() {
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const PAGE_SIZE = 50;
+
+  // Thread management
+  const [threads, setThreads] = useState<Thread[]>(() => {
+    try {
+      const saved = localStorage.getItem("shogun_threads");
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [];
+  });
+  const [activeThreadId, setActiveThreadId] = useState<string>(() => {
+    try {
+      return localStorage.getItem("shogun_active_thread") || "";
+    } catch {
+      return "";
+    }
+  });
+
+  // Persist threads to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem("shogun_threads", JSON.stringify(threads));
+    } catch {}
+  }, [threads]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("shogun_active_thread", activeThreadId);
+    } catch {}
+  }, [activeThreadId]);
+
+  const activeThread = threads.find((t) => t.id === activeThreadId);
+
+  const createNewThread = useCallback(() => {
+    const id = generateId();
+    const newThread: Thread = { id, title: "New Thread", messages: [] };
+    setThreads((prev) => [newThread, ...prev]);
+    setActiveThreadId(id);
+    return id;
+  }, []);
+
+  const handleNewThread = useCallback(() => {
+    createNewThread();
+    setPage("thread");
+  }, [createNewThread]);
+
+  const handleSelectThread = useCallback((id: string) => {
+    setActiveThreadId(id);
+    setPage("thread");
+  }, []);
+
+  const handleMessagesChange = useCallback((newMessages: Message[]) => {
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === activeThreadId ? { ...t, messages: newMessages } : t,
+      ),
+    );
+  }, [activeThreadId]);
+
+  const handleTitleChange = useCallback((title: string) => {
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === activeThreadId ? { ...t, title } : t,
+      ),
+    );
+  }, [activeThreadId]);
+
+  // Ensure there's always an active thread when on thread page
+  useEffect(() => {
+    if (page === "thread" && !activeThread) {
+      createNewThread();
+    }
+  }, [page, activeThread, createNewThread]);
 
   // Initialize
   useEffect(() => {
@@ -237,6 +319,12 @@ function App() {
     );
   }
 
+  // Build thread list for sidebar (most recent first, max 20)
+  const sidebarThreads = threads
+    .filter((t) => t.messages.length > 0)
+    .slice(0, 20)
+    .map((t) => ({ id: t.id, title: t.title }));
+
   // Main app
   return (
     <div className="flex h-full" style={{ background: "var(--bg-base)" }}>
@@ -249,15 +337,19 @@ function App() {
         isCapturing={isCapturing}
         email={authState.email}
         onSignOut={handleSignOut}
+        threads={sidebarThreads}
+        activeThreadId={activeThreadId}
+        onSelectThread={handleSelectThread}
+        onNewThread={handleNewThread}
       />
 
       <main className="flex-1 flex flex-col overflow-hidden">
-        {page === "thread" && (
+        {page === "thread" && activeThread && (
           <HomePage
-            onSend={(text) => {
-              setQuery(text);
-              setPage("search");
-            }}
+            messages={activeThread.messages}
+            onMessagesChange={handleMessagesChange}
+            threadTitle={activeThread.title}
+            onTitleChange={handleTitleChange}
           />
         )}
 
