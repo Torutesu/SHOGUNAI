@@ -72,12 +72,12 @@ export default function CommandPalette({
       label: t("palette.actions" as any),
       items: [
         {
-          icon: "\u{1F4DD}",
+          icon: "+",
           label: "New Meeting Note",
           action: () => nav("meetings"),
         },
         {
-          icon: "\u{1F4AC}",
+          icon: "◆",
           label: "New Chat",
           shortcut: "\u2318N",
           action: () => {
@@ -94,19 +94,19 @@ export default function CommandPalette({
         label: currentThreadTitle,
         items: [
           {
-            icon: "\u2B50",
+            icon: "★",
             label: "Star Chat",
             action: () => {},
             comingSoon: true,
           },
           {
-            icon: "\u2197\uFE0F",
+            icon: "↗",
             label: "Share Chat",
             action: () => {},
             comingSoon: true,
           },
           {
-            icon: "\u{1F5D1}",
+            icon: "×",
             label: "Delete Chat",
             action: () => {
               if (onDeleteThread) onDeleteThread();
@@ -114,7 +114,7 @@ export default function CommandPalette({
             },
           },
           {
-            icon: "\u{1F4C4}",
+            icon: "≡",
             label: "Export Chat as Markdown",
             action: () => {},
             comingSoon: true,
@@ -128,27 +128,27 @@ export default function CommandPalette({
       label: t("palette.navigation" as any),
       items: [
         {
-          icon: "\u{1F4AC}",
+          icon: "◆",
           label: "Chats",
           action: () => nav("thread"),
         },
         {
-          icon: "\u{1F504}",
+          icon: "↻",
           label: "Routines",
           action: () => nav("routines"),
         },
         {
-          icon: "\u{1F4CB}",
+          icon: "☰",
           label: "Meeting Notes",
           action: () => nav("meetings"),
         },
         {
-          icon: "\u{1F9E0}",
+          icon: "◉",
           label: "Memory",
           action: () => nav("memory"),
         },
         {
-          icon: "\u26A1",
+          icon: "⚡",
           label: "Agents",
           action: () => nav("agents"),
         },
@@ -227,11 +227,14 @@ export default function CommandPalette({
   }
 
   const handleSelect = (entry: FlatEntry) => {
+    console.log("[SHOGUN] CommandPalette select:", entry);
     if (entry.type === "static") {
-      if (entry.item.comingSoon) return;
+      if (entry.item.comingSoon) {
+        console.log("[SHOGUN] Item is coming soon, skipping");
+        return;
+      }
       entry.item.action();
     } else {
-      // Navigate to memory page on memory result click
       nav("memory");
     }
   };
@@ -492,7 +495,7 @@ export default function CommandPalette({
                         marginTop: 2,
                       }}
                     >
-                      {"\u{1F9E0}"}
+                      {"◉"}
                     </span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div
