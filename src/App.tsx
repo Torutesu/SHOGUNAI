@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { LanguageToggle } from "./i18n";
 import Sidebar, { type Page as SidebarPage } from "./components/Sidebar";
-import HomePage, { type Message } from "./components/HomePage";
+import HomePage from "./components/HomePage";
+import type { Message } from "./hooks/useChat";
 import SearchBar, { type SearchMode } from "./components/SearchBar";
 import CaptureList from "./components/CaptureList";
 import CaptureDetail from "./components/CaptureDetail";
@@ -526,6 +527,8 @@ function App() {
               setSettingsInitialSection(section);
               setShowSettings(true);
             }}
+            threads={sidebarThreads}
+            onSelectThread={handleSelectThread}
           />
         )}
 

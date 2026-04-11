@@ -1,17 +1,9 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import { useI18n } from "../i18n";
-
-export interface Message {
-  role: "user" | "assistant";
-  content: string;
-}
-
-interface ChatSettings {
-  apiKey: string;
-  provider: "anthropic" | "openai" | "google";
-}
+import { useChat } from "../hooks/useChat";
+import type { Message, ChatSettings } from "../hooks/useChat";
 
 interface HomePageProps {
   messages: Message[];
@@ -20,6 +12,8 @@ interface HomePageProps {
   onTitleChange?: (title: string) => void;
   onOpenSettings?: () => void;
   onOpenSettingsSection?: (section: string) => void;
+  threads?: Array<{ id: string; title: string }>;
+  onSelectThread?: (id: string) => void;
 }
 
 // ── Icon components ──
@@ -575,23 +569,52 @@ export default function HomePage({
   onTitleChange,
   onOpenSettings,
   onOpenSettingsSection,
+  threads = [],
+  onSelectThread,
 }: HomePageProps) {
   const { t, locale } = useI18n();
-  const [inputValue, setInputValue] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
   const [deepResearch, setDeepResearch] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [streamingContent, setStreamingContent] = useState("");
-  const streamingRef = useRef("");
-  const [chatSettings, setChatSettings] = useState<ChatSettings | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [tavilyApiKey, setTavilyApiKey] = useState<string | undefined>();
+
+  // Load Tavily API key
+  useEffect(() => {
+    invoke<{ api_keys: Array<{ provider: string; key: string; enabled: boolean }> }>("get_settings")
+      .then((settings) => {
+        const tavily = settings.api_keys.find((k) => k.provider === "tavily" && k.key);
+        if (tavily) setTavilyApiKey(tavily.key);
+      })
+      .catch(() => {
+        const lsKey = localStorage.getItem("shogun_apikey_tavily");
+        if (lsKey) setTavilyApiKey(lsKey);
+      });
+  }, []);
+
+  const {
+    inputValue,
+    setInputValue,
+    loading,
+    streamingContent,
+    error,
+    chatSettings,
+    sendMessage,
+    stop: handleStop,
+    clearError,
+  } = useChat({
+    messages,
+    onMessagesChange,
+    onTitleChange,
+    deepResearch,
+    tavilyApiKey,
+  });
 
   // Image generation modal state
   const [showImageModal, setShowImageModal] = useState(false);
   const [imagePrompt, setImagePrompt] = useState("");
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null);
   const [imageLoading, setImageLoading] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
 
   // Chat library modal state
   const [chatLibOpen, setChatLibOpen] = useState(false);
@@ -613,7 +636,6 @@ export default function HomePage({
   const [shareMode, setShareMode] = useState<"private" | "public">("private");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const abortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -707,7 +729,7 @@ export default function HomePage({
       }
     } catch (e) {
       console.error("Image generation failed:", e);
-      setError(e instanceof Error ? e.message : "Image generation failed");
+      setImageError(e instanceof Error ? e.message : "Image generation failed");
     } finally {
       setImageLoading(false);
     }
@@ -773,457 +795,20 @@ export default function HomePage({
     }
   };
 
-  // Load API key settings
-  // Load API keys — priority: last selected > anthropic > openai > google
-  const loadApiKey = useCallback(() => {
-    const preferredProvider = localStorage.getItem("shogun_preferred_provider");
-    const providerPriority = preferredProvider
-      ? [preferredProvider, "anthropic", "openai", "google"].filter((v, i, a) => a.indexOf(v) === i)
-      : ["anthropic", "openai", "google"];
-
-    invoke<{
-      api_keys: Array<{ provider: string; key: string; enabled: boolean }>;
-    }>("get_settings")
-      .then((settings) => {
-        // Try Tauri settings first (keys from Keychain)
-        for (const p of providerPriority) {
-          const k = settings.api_keys.find((x) => x.provider === p && x.enabled && x.key);
-          if (k) {
-            setChatSettings({ apiKey: k.key, provider: p as "anthropic" | "openai" | "google" });
-            return;
-          }
-        }
-        // Fallback: try localStorage for any provider
-        for (const p of providerPriority) {
-          const lsKey = localStorage.getItem(`shogun_apikey_${p}`);
-          if (lsKey) {
-            setChatSettings({ apiKey: lsKey, provider: p as "anthropic" | "openai" | "google" });
-            return;
-          }
-        }
-      })
-      .catch(() => {
-        // Tauri not available — use localStorage only
-        for (const p of providerPriority) {
-          const lsKey = localStorage.getItem(`shogun_apikey_${p}`);
-          if (lsKey) {
-            setChatSettings({ apiKey: lsKey, provider: p as "anthropic" | "openai" | "google" });
-            return;
-          }
-        }
-      });
-  }, []);
-
-  useEffect(() => {
-    loadApiKey();
-    // Also reload when window gets focus (after Settings modal closes)
-    const onFocus = () => loadApiKey();
-    window.addEventListener("focus", onFocus);
-    // Poll every 5s to pick up key changes from Settings
-    const interval = setInterval(loadApiKey, 30000);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      clearInterval(interval);
-    };
-  }, [loadApiKey]);
 
   // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, streamingContent]);
 
-  // Web search for Deep Research
-  const webSearch = useCallback(async (query: string): Promise<string> => {
-    try {
-      // Use Google Custom Search API if available, otherwise use a proxy
-      const googleApiKey = chatSettings?.provider === "google" ? chatSettings.apiKey : null;
-
-      if (googleApiKey) {
-        // Use Gemini's grounding — already handled in the API call
-        // For non-Gemini providers, do a separate search
-        return "";
-      }
-
-      // Fallback: Use DuckDuckGo instant answer API (no key needed, CORS-friendly via proxy)
-      // Or construct search context from the query itself
-      const searchResp = await fetch(
-        `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`
-      ).catch(() => null);
-
-      if (searchResp?.ok) {
-        const data = await searchResp.json();
-        let searchContext = "";
-        if (data.Abstract) {
-          searchContext += `**${data.Heading}**: ${data.Abstract}\n(Source: ${data.AbstractSource})\n\n`;
-        }
-        if (data.RelatedTopics?.length) {
-          searchContext += "**Related information:**\n";
-          for (const topic of data.RelatedTopics.slice(0, 5)) {
-            if (topic.Text) {
-              searchContext += `- ${topic.Text}\n`;
-            }
-          }
-        }
-        return searchContext;
-      }
-      return "";
-    } catch {
-      return "";
-    }
-  }, [chatSettings]);
-
-  const getContext = useCallback(async (userMessage?: string): Promise<string> => {
-    try {
-      // Optimized: fetch fewer captures, shorter snippets for normal mode
-      const limit = deepResearch ? 20 : 10;
-      const contentLen = deepResearch ? 300 : 150;
-
-      // If user asked a specific question, try search first for relevance
-      let captures: Array<{ app_name: string; window_title: string; content: string; captured_at: string }> = [];
-
-      if (userMessage && userMessage.length > 5) {
-        // Search for relevant captures first (cheaper than sending everything)
-        try {
-          const searchResults = await invoke<typeof captures>("search_captures", {
-            query: userMessage.slice(0, 50),
-            limit: Math.min(limit, 5),
-          });
-          if (searchResults.length > 0) captures = searchResults;
-        } catch { /* fallback below */ }
-      }
-
-      // Fill remaining slots with recent captures (avoid duplicates)
-      if (captures.length < limit) {
-        try {
-          const recent = await invoke<typeof captures>("get_recent_captures", {
-            limit: limit - captures.length,
-          });
-          const existingIds = new Set(captures.map((c) => c.content.slice(0, 50)));
-          for (const r of recent) {
-            if (!existingIds.has(r.content.slice(0, 50))) {
-              captures.push(r);
-            }
-          }
-        } catch { /* use what we have */ }
-      }
-
-      // Deduplicate and compress: group by app, remove near-duplicates
-      const seen = new Set<string>();
-      const unique = captures.filter((c) => {
-        const key = c.app_name + c.window_title;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-
-      // Build compact context (no timestamps, no markdown headers)
-      let result = unique
-        .map((c) => `${c.app_name} - ${c.window_title}: ${c.content.slice(0, contentLen)}`)
-        .join("\n\n");
-
-      // Deep Research: add web search results
-      if (deepResearch && userMessage) {
-        const webResults = await webSearch(userMessage);
-        if (webResults) {
-          result += "\n\nAdditional information:\n" + webResults;
-        }
-      }
-
-      return result;
-    } catch {
-      return "";
-    }
-  }, []);
-
-  const generateTitle = (text: string): string => {
-    const trimmed = text.trim().replace(/\n/g, " ");
-    if (trimmed.length <= 50) return trimmed;
-    return trimmed.slice(0, 47) + "...";
-  };
-
-  const sendMessage = async (text: string) => {
-    if (!text.trim() || loading) return;
-    setError(null);
-
-    const userMsg: Message = { role: "user", content: text };
-    const newMessages = [...messages, userMsg];
-    onMessagesChange(newMessages);
-    setInputValue("");
-    setLoading(true);
-    setStreamingContent("");
-    streamingRef.current = "";
-
-    if (messages.length === 0 && onTitleChange) {
-      onTitleChange(generateTitle(text));
-    }
-
-    try {
-      const context = await getContext(text);
-      const rawResponse = await callLLMStreaming(text, context, messages);
-      const response = cleanResponse(rawResponse);
-      const finalMessages = [
-        ...newMessages,
-        { role: "assistant" as const, content: response },
-      ];
-      onMessagesChange(finalMessages);
-      setStreamingContent("");
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      // Don't show abort errors (user pressed stop)
-      if (msg.includes("abort") || msg.includes("Abort")) {
-        // Keep partial response as-is — don't add incomplete message
-        // The streaming content was already visible, just clear loading state
-        if (streamingRef.current) {
-          const cleaned = cleanResponse(streamingRef.current);
-          onMessagesChange([
-            ...newMessages,
-            { role: "assistant" as const, content: cleaned },
-          ]);
-        }
-        setStreamingContent("");
-        streamingRef.current = "";
-      } else {
-        // Show error subtly in the error bar, not as a message
-        setError(msg);
-        console.error("[SHOGUN] LLM error:", msg);
-      }
-    } finally {
-      setLoading(false);
-      abortRef.current = null;
-    }
-  };
-
-  const callLLMStreaming = async (
-    userMessage: string,
-    context: string,
-    history: Message[],
-  ): Promise<string> => {
-    if (!chatSettings) {
-      throw new Error(
-        "No API key configured. Go to Settings to add your key.",
-      );
-    }
-
-    const deepResearchBlock = deepResearch
-      ? `\n[Deep Research Mode]
-This is a thorough research request. Your response should be significantly longer and more detailed than a normal answer.
-
-What makes this different from a normal response:
-- Write 800-2000 words minimum. Cover the topic exhaustively.
-- Include background context, current state, and future implications.
-- If web search results are provided below, weave that information into your analysis naturally.
-- Break your response into clear sections using plain text section titles (no # symbols).
-- Provide specific data points, comparisons, and analysis.
-- End with actionable recommendations numbered 1, 2, 3.
-- Cross-reference what you know from the user's screen activity with any external information.
-
-This should feel like reading a well-researched briefing document, not a chat reply.
-\n`
-      : "";
-
-    const systemPrompt = `You are SHOGUNAI, a work assistant with screen context access. Act as a knowledgeable colleague.
-
-Rules: No # ## headings. No ** bold. No emoji. Plain text only. Use - for lists. Match user's language. Never mention AI, timestamps, or technical details. Be direct and actionable.
-${deepResearchBlock}
-Context:
-${context}`;
 
 
-    abortRef.current = new AbortController();
-
-    if (chatSettings.provider === "anthropic") {
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": chatSettings.apiKey,
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true",
-        },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
-          max_tokens: deepResearch ? 4096 : 2048,
-          stream: true,
-          system: systemPrompt,
-          messages: [
-            ...history.map((m) => ({ role: m.role, content: m.content })),
-            { role: "user", content: userMessage },
-          ],
-        }),
-        signal: abortRef.current.signal,
-      });
-
-      if (!resp.ok) {
-        const err = await resp.json();
-        throw new Error(err.error?.message || `API error: ${resp.status}`);
-      }
-
-      return streamAnthropicResponse(resp);
-    } else if (chatSettings.provider === "google") {
-      // Gemini API
-      const geminiContents = [];
-      // Add history (Gemini requires alternating user/model, starting with user)
-      for (const m of history) {
-        geminiContents.push({
-          role: m.role === "assistant" ? "model" : "user",
-          parts: [{ text: m.content }],
-        });
-      }
-      geminiContents.push({ role: "user", parts: [{ text: userMessage }] });
-
-      const requestBody: Record<string, unknown> = {
-        contents: geminiContents,
-        generationConfig: { maxOutputTokens: deepResearch ? 4096 : 2048 },
-      };
-      if (systemPrompt) {
-        requestBody.systemInstruction = { parts: [{ text: systemPrompt }] };
-      }
-      // Enable Google Search grounding for Deep Research
-      if (deepResearch) {
-        requestBody.tools = [{ googleSearch: {} }];
-      }
-
-      const resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${chatSettings.apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(requestBody),
-          signal: abortRef.current.signal,
-        },
-      );
-
-      if (!resp.ok) {
-        const errText = await resp.text().catch(() => "");
-        let errMsg = `Gemini API error: ${resp.status}`;
-        try {
-          const errJson = JSON.parse(errText);
-          errMsg = errJson?.error?.message || errMsg;
-        } catch { /* use default */ }
-        throw new Error(errMsg);
-      }
-
-      const data = await resp.json();
-      const text = (data as any)?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) {
-        const blockReason = (data as any)?.candidates?.[0]?.finishReason;
-        throw new Error(`Gemini returned no text. Finish reason: ${blockReason || "unknown"}`);
-      }
-      setStreamingContent(text);
-      streamingRef.current = text;
-      return text;
-    } else {
-      // OpenAI
-      const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${chatSettings.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: "gpt-4o",
-          max_tokens: deepResearch ? 4096 : 2048,
-          stream: true,
-          messages: [
-            { role: "system", content: systemPrompt },
-            ...history.map((m) => ({ role: m.role, content: m.content })),
-            { role: "user", content: userMessage },
-          ],
-        }),
-        signal: abortRef.current.signal,
-      });
-
-      if (!resp.ok) {
-        const err = await resp.json();
-        throw new Error(err.error?.message || `API error: ${resp.status}`);
-      }
-
-      return streamOpenAIResponse(resp);
-    }
-  };
-
-  const streamAnthropicResponse = async (resp: Response): Promise<string> => {
-    const reader = resp.body?.getReader();
-    if (!reader) throw new Error("No response body");
-
-    const decoder = new TextDecoder();
-    let full = "";
-    let buffer = "";
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-
-      for (const line of lines) {
-        if (!line.startsWith("data: ")) continue;
-        const data = line.slice(6);
-        if (data === "[DONE]") break;
-
-        try {
-          const event = JSON.parse(data);
-          if (event.type === "content_block_delta" && event.delta?.text) {
-            full += event.delta.text;
-            setStreamingContent(full);
-            streamingRef.current = full;
-          }
-        } catch {
-          // skip malformed events
-        }
-      }
-    }
-    return full;
-  };
-
-  const streamOpenAIResponse = async (resp: Response): Promise<string> => {
-    const reader = resp.body?.getReader();
-    if (!reader) throw new Error("No response body");
-
-    const decoder = new TextDecoder();
-    let full = "";
-    let buffer = "";
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-
-      for (const line of lines) {
-        if (!line.startsWith("data: ")) continue;
-        const data = line.slice(6);
-        if (data === "[DONE]") break;
-
-        try {
-          const event = JSON.parse(data);
-          const delta = event.choices?.[0]?.delta?.content;
-          if (delta) {
-            full += delta;
-            setStreamingContent(full);
-            streamingRef.current = full;
-          }
-        } catch {
-          // skip malformed events
-        }
-      }
-    }
-    return full;
-  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       sendMessage(inputValue);
     }
-  };
-
-  const handleStop = () => {
-    abortRef.current?.abort();
   };
 
   const handleSuggestionClick = (text: string) => {
@@ -1237,17 +822,6 @@ ${context}`;
     } catch {
       // ignore
     }
-  };
-
-  // Clean markdown/emoji artifacts from AI responses
-  const cleanResponse = (text: string): string => {
-    return text
-      .replace(/^#{1,6}\s*/gm, "")       // Remove # ## ### headers
-      .replace(/\*\*(.*?)\*\*/g, "$1")    // Remove **bold** markers
-      .replace(/\*(.*?)\*/g, "$1")        // Remove *italic* markers
-      .replace(/`{3}[\s\S]*?`{3}/g, (m) => m) // Keep code blocks as-is
-      .replace(/[🚀🔗🎯📊💡⚡🔍🏗️📌🔑💰🎉✅❌⚠️📝🔒🌐🎨🔧]/g, "") // Remove common emoji
-      .trim();
   };
 
   const handleCopyMessage = (content: string) => {
@@ -1274,63 +848,33 @@ ${context}`;
   // ── Modals ──
   const modals = (
     <>
-      {chatLibOpen && (() => {
-        const CATS = ["All", "Productivity", "Communication", "Information", "Brainstorming", "Coaching", "Performance", "Life"];
-        const PROMPTS = [
-          { t: "Turn My Goals Into a Plan", c: "Productivity", p: "Help me break down my current goals into actionable weekly plans with specific milestones and deadlines." },
-          { t: "90-Minute Deep Work Focus", c: "Productivity", p: "Help me plan a focused 90-minute deep work session. Based on what I've been working on, what should I prioritize right now?" },
-          { t: "Project Planning Assistance", c: "Productivity", p: "Help me create a detailed project plan for my current work. Include timeline, key milestones, risks, and resource needs." },
-          { t: "Daily + Weekly Priority Planner", c: "Productivity", p: "Look at what I've been working on recently and help me prioritize my tasks for today and this week. What's most urgent and important?" },
-          { t: "Weekly Action Item Checklist", c: "Productivity", p: "Based on my recent meetings, conversations, and work, create a comprehensive checklist of action items I should complete this week." },
-          { t: "Weekly Review + Workflow Analysis", c: "Performance", p: "Help me do a thorough weekly review. Analyze my workflow patterns, what went well, what could be improved, and suggest optimizations." },
-          { t: "Morning Clarity Journal", c: "Life", p: "Guide me through a quick morning reflection. What are my top intentions for today? What am I grateful for? What's one thing I want to accomplish?" },
-          { t: "End of Day Reflection Coach", c: "Coaching", p: "Help me reflect on my day. What did I accomplish? What challenged me? What should I carry over to tomorrow? What can I learn from today?" },
-          { t: "Email Draft Assistant", c: "Communication", p: "Based on my recent conversations and context, help me draft a clear, professional email. I'll tell you who it's for and the key points." },
-          { t: "Meeting Prep Brief", c: "Communication", p: "Prepare me for my upcoming meeting. Summarize the relevant context from my recent work, suggest talking points, and identify key questions to address." },
-          { t: "Research Deep Dive", c: "Information", p: "I want to deeply research a topic. Help me explore it thoroughly with background, current trends, key players, and actionable insights." },
-          { t: "Brainstorm New Ideas", c: "Brainstorming", p: "Let's brainstorm. Based on what I've been working on, help me generate creative ideas and unexpected approaches. Think outside the box." },
-          { t: "Performance Self-Review", c: "Performance", p: "Help me write a self-review of my recent work performance. Reference specific projects and accomplishments from my work context." },
-          { t: "Work-Life Balance Check", c: "Life", p: "Analyze my recent work patterns. Am I maintaining a healthy balance? Where am I spending too much or too little time? Suggest adjustments." },
-        ];
-        const filtered = chatLibCat === "All" ? PROMPTS : PROMPTS.filter((p) => p.c === chatLibCat);
-        return (
-          <ModalBackdrop onClick={() => setChatLibOpen(false)}>
-            <div onClick={(e) => e.stopPropagation()} style={{ width: 600, maxHeight: "70vh", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "var(--space-lg) var(--space-lg) var(--space-md)" }}>
-                <span style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)" }}>Chat library</span>
-                <button onClick={() => setChatLibOpen(false)} style={{ background: "none", border: "none", color: "var(--text-disabled)", fontSize: 18, cursor: "pointer" }}>x</button>
-              </div>
-              <div style={{ padding: "0 var(--space-lg) var(--space-md)", display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {CATS.map((cat) => (
-                  <button key={cat} onClick={() => setChatLibCat(cat)} style={{
-                    padding: "4px 12px", fontSize: "var(--size-xs)", borderRadius: "var(--radius-full)", cursor: "pointer", border: "1px solid var(--border)", fontFamily: "var(--font-sans)",
-                    background: chatLibCat === cat ? "var(--text-primary)" : "transparent",
-                    color: chatLibCat === cat ? "var(--bg-base)" : "var(--text-secondary)",
-                    fontWeight: chatLibCat === cat ? 600 : 400,
-                    transition: "all var(--transition-fast)",
-                  }}>{cat}</button>
-                ))}
-              </div>
-              <div style={{ flex: 1, overflowY: "auto", padding: "0 var(--space-lg) var(--space-lg)" }}>
-                {filtered.map((item) => (
-                  <button key={item.t} onClick={() => { setChatLibOpen(false); sendMessage(item.p); }} style={{
-                    width: "100%", textAlign: "left", padding: "12px 16px", marginBottom: 6,
-                    background: "var(--bg-surface-alt)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)",
-                    color: "var(--text-primary)", fontSize: "var(--size-sm)", cursor: "pointer", fontFamily: "var(--font-sans)",
-                    transition: "border-color var(--transition-fast)",
-                  }}
-                    onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--gold-dim)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
-                  >{item.t}</button>
-                ))}
-                {filtered.length === 0 && (
-                  <p style={{ textAlign: "center", color: "var(--text-disabled)", fontSize: "var(--size-sm)", padding: "var(--space-xl)" }}>No prompts in this category</p>
-                )}
-              </div>
+      {chatLibOpen && (
+        <ModalBackdrop onClick={() => setChatLibOpen(false)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: 600, maxHeight: "70vh", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "var(--space-lg) var(--space-lg) var(--space-md)" }}>
+              <span style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)" }}>Chat library</span>
+              <button onClick={() => setChatLibOpen(false)} style={{ background: "none", border: "none", color: "var(--text-disabled)", fontSize: 18, cursor: "pointer" }}>x</button>
             </div>
-          </ModalBackdrop>
-        );
-      })()}
+            <div style={{ flex: 1, overflowY: "auto", padding: "0 var(--space-lg) var(--space-lg)" }}>
+              {threads.length === 0 ? (
+                <p style={{ textAlign: "center", color: "var(--text-disabled)", fontSize: "var(--size-sm)", padding: "var(--space-xl)" }}>
+                  No chat history yet. Start a conversation to see it here.
+                </p>
+              ) : threads.map((thread) => (
+                <button key={thread.id} onClick={() => { setChatLibOpen(false); onSelectThread?.(thread.id); }} style={{
+                  width: "100%", textAlign: "left", padding: "14px 16px", marginBottom: 6,
+                  background: "var(--bg-surface-alt)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)",
+                  color: "var(--text-primary)", fontSize: "var(--size-sm)", cursor: "pointer", fontFamily: "var(--font-sans)",
+                  transition: "border-color var(--transition-fast)",
+                }}
+                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--gold-dim)")}
+                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
+                >{thread.title}</button>
+              ))}
+            </div>
+          </div>
+        </ModalBackdrop>
+      )}
       {/* Image Generation Modal */}
       {showImageModal && (
         <ModalBackdrop onClick={() => { setShowImageModal(false); setImagePrompt(""); setGeneratedImageUrl(null); }}>
