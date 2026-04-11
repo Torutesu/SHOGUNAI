@@ -25,6 +25,10 @@ interface SidebarProps {
 function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threads = [], activeThreadId, onSelectThread, onNewThread, onOpenSettings }: SidebarProps) {
   const { t } = useI18n();
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+
+  const openUrl = (url: string) => {
+    import("@tauri-apps/plugin-shell").then(({ open }) => open(url)).catch(() => window.open(url, "_blank"));
+  };
   const [showContextPanel, setShowContextPanel] = useState(false);
   const [pauseSubmenu, setPauseSubmenu] = useState(false);
   const [deleteSubmenu, setDeleteSubmenu] = useState(false);
@@ -299,14 +303,14 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threa
               </div>
             )}
             <MenuItem label={t("sidebar.settings")} onClick={() => { setShowAccountMenu(false); if (onOpenSettings) onOpenSettings(); else onNavigate("settings"); }} />
-            <MenuItem label={t("sidebar.upgrade")} onClick={() => { setShowAccountMenu(false); window.open("https://syogun.com/#pricing", "_blank"); }} />
-            <MenuItem label={t("sidebar.mobile")} onClick={() => { setShowAccountMenu(false); window.open("https://syogun.com/mobile", "_blank"); }} />
+            <MenuItem label={t("sidebar.upgrade")} onClick={() => { setShowAccountMenu(false); openUrl("https://syogun.com/#pricing"); }} />
+            <MenuItem label={t("sidebar.mobile")} onClick={() => { setShowAccountMenu(false); openUrl("https://syogun.com/mobile"); }} />
             <div className="my-1 h-px mx-3" style={{ background: "var(--border)" }} />
-            <MenuItem label={t("sidebar.feedback")} onClick={() => { setShowAccountMenu(false); window.open("https://github.com/Torutesu/SHOGUNAI/issues", "_blank"); }} />
-            <MenuItem label={t("sidebar.help")} onClick={() => { setShowAccountMenu(false); window.open("https://syogun.com/help", "_blank"); }} />
-            <MenuItem label={t("sidebar.changelog")} onClick={() => { setShowAccountMenu(false); window.open("https://github.com/Torutesu/SHOGUNAI/releases", "_blank"); }} />
+            <MenuItem label={t("sidebar.feedback")} onClick={() => { setShowAccountMenu(false); openUrl("https://github.com/Torutesu/SHOGUNAI/issues"); }} />
+            <MenuItem label={t("sidebar.help")} onClick={() => { setShowAccountMenu(false); openUrl("https://syogun.com/help"); }} />
+            <MenuItem label={t("sidebar.changelog")} onClick={() => { setShowAccountMenu(false); openUrl("https://github.com/Torutesu/SHOGUNAI/releases"); }} />
             <div className="my-1 h-px mx-3" style={{ background: "var(--border)" }} />
-            <MenuItem label={t("sidebar.referral")} accent onClick={() => setShowAccountMenu(false)} />
+            <MenuItem label={t("sidebar.referral")} accent onClick={() => { setShowAccountMenu(false); openUrl("https://syogun.com/referral"); }} />
             {onSignOut && <MenuItem label={t("sidebar.logout")} onClick={() => { setShowAccountMenu(false); onSignOut(); }} />}
           </div>
         </>
