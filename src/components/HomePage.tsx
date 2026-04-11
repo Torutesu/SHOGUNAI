@@ -232,6 +232,7 @@ function InputCard({
 }) {
   const isEmpty = !inputValue.trim();
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const attachMenuRef = useRef<HTMLDivElement>(null);
 
   // Close attach menu on outside click
@@ -385,10 +386,27 @@ function InputCard({
           )}
         </div>
 
-        {/* Settings */}
-        <ToolbarIconButton title="Settings" onClick={() => onOpenSettings?.()}>
-          <SettingsIcon />
-        </ToolbarIconButton>
+        {/* Settings — opens dropdown menu like Littlebird */}
+        <div style={{ position: "relative" }}>
+          <ToolbarIconButton title="Settings" onClick={() => setShowSettingsMenu((v: boolean) => !v)}>
+            <SettingsIcon />
+          </ToolbarIconButton>
+          {showSettingsMenu && (
+            <>
+              <div style={{ position: "fixed", inset: 0, zIndex: 98 }} onClick={() => setShowSettingsMenu(false)} />
+              <div style={{
+                position: "absolute", bottom: 40, left: 0, zIndex: 99,
+                width: 260, background: "var(--bg-surface)", border: "1px solid var(--border)",
+                borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "4px 0",
+              }}>
+                <AttachMenuItem icon={<ImageIcon />} label="Create Image" disabled />
+                <AttachMenuItem icon={<GearIcon />} label="Manage integrations" onClick={() => { setShowSettingsMenu(false); onOpenSettings?.(); }} />
+                <AttachMenuItem icon={<MailIcon />} label="Connect Gmail" onClick={() => { setShowSettingsMenu(false); onOpenSettings?.(); }} />
+                <AttachMenuItem icon={<CalendarIcon />} label="Connect Google Calendar" onClick={() => { setShowSettingsMenu(false); onOpenSettings?.(); }} />
+              </div>
+            </>
+          )}
+        </div>
 
         {/* Deep Research toggle */}
         <ToolbarIconButton

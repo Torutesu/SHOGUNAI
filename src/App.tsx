@@ -177,18 +177,76 @@ function App() {
       .catch(() => {});
   }, []);
 
-  // Keyboard shortcuts
+  // Page history for back/forward
+  const pageHistoryRef = useRef<Page[]>(["thread"]);
+  const historyIndexRef = useRef(0);
+  const [sidebarVisible, setSidebarVisible] = useState(true);
+
+  // Track page history for ⌘[/⌘] navigation
+  useEffect(() => {
+    const h = pageHistoryRef.current;
+    if (h[historyIndexRef.current] !== page) {
+      const trimmed = h.slice(0, historyIndexRef.current + 1);
+      trimmed.push(page);
+      pageHistoryRef.current = trimmed;
+      historyIndexRef.current = trimmed.length - 1;
+    }
+  }, [page]);
+
+  // Keyboard shortcuts — all configurable
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      // Command palette: ⌘+K or ⌘+Space
-      if (e.metaKey && (e.key === "k" || e.key === " ")) {
+      const meta = e.metaKey || e.ctrlKey;
+
+      // ⌘K or ⌘Space — Search / Command Palette
+      if (meta && (e.key === "k" || e.key === " ")) {
         e.preventDefault();
         setCommandPaletteOpen((v) => !v);
+        return;
       }
-      if (e.metaKey && e.key === ",") {
+
+      // ⌘, — Settings
+      if (meta && e.key === ",") {
         e.preventDefault();
         setShowSettings(true);
+        return;
       }
+
+      // ⌘N — New Chat
+      if (meta && e.key === "n") {
+        e.preventDefault();
+        handleNewThread();
+        return;
+      }
+
+      // ⌘S — Toggle Sidebar
+      if (meta && e.key === "s") {
+        e.preventDefault();
+        setSidebarVisible((v) => !v);
+        return;
+      }
+
+      // ⌘[ — Go Back
+      if (meta && e.key === "[") {
+        e.preventDefault();
+        if (historyIndexRef.current > 0) {
+          historyIndexRef.current -= 1;
+          setPage(pageHistoryRef.current[historyIndexRef.current]);
+        }
+        return;
+      }
+
+      // ⌘] — Go Forward
+      if (meta && e.key === "]") {
+        e.preventDefault();
+        if (historyIndexRef.current < pageHistoryRef.current.length - 1) {
+          historyIndexRef.current += 1;
+          setPage(pageHistoryRef.current[historyIndexRef.current]);
+        }
+        return;
+      }
+
+      // Escape — close overlays / go back
       if (e.key === "Escape") {
         if (showSettings) {
           setShowSettings(false);
@@ -200,11 +258,12 @@ function App() {
         } else if (page === "agents" || page === "meetings" || page === "memory" || page === "routines") {
           setPage("thread");
         }
+        return;
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [page, commandPaletteOpen, showSettings]);
+  }, [page, commandPaletteOpen, showSettings, handleNewThread]);
 
   // Search
   const search = useCallback(async (q: string, append = false) => {
@@ -326,7 +385,7 @@ function App() {
   // Main app
   return (
     <div className="flex h-full" style={{ background: "var(--bg-base)" }}>
-      <Sidebar
+      {sidebarVisible && <Sidebar
         currentPage={page as SidebarPage}
         onNavigate={(p) => {
           setPage(p);
@@ -341,7 +400,7 @@ function App() {
         onNewThread={handleNewThread}
         onOpenSettings={() => setShowSettings(true)}
         onOpenSearch={() => setCommandPaletteOpen(true)}
-      />
+      />}
 
       <main className="flex-1 flex flex-col overflow-hidden">
         {page === "thread" && activeThread && (
