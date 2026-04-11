@@ -839,6 +839,8 @@ export default function HomePage({
 
   const getContext = useCallback(async (): Promise<string> => {
     try {
+      const limit = deepResearch ? 50 : 30;
+      const contentLen = deepResearch ? 500 : 300;
       const captures = await invoke<
         Array<{
           app_name: string;
@@ -846,14 +848,25 @@ export default function HomePage({
           content: string;
           captured_at: string;
         }>
-      >("get_recent_captures", { limit: 30 });
+      >("get_recent_captures", { limit });
 
-      return captures
-        .map(
-          (c) =>
-            `[${c.captured_at}] ${c.app_name} — ${c.window_title}\n${c.content.slice(0, 300)}`,
-        )
-        .join("\n---\n");
+      // Group by app for better context
+      const byApp = new Map<string, string[]>();
+      for (const c of captures) {
+        const key = c.app_name;
+        if (!byApp.has(key)) byApp.set(key, []);
+        byApp.get(key)!.push(
+          `[${c.captured_at}] ${c.window_title}\n${c.content.slice(0, contentLen)}`
+        );
+      }
+
+      let result = "";
+      for (const [app, entries] of byApp) {
+        result += `\n### ${app}\n`;
+        result += entries.slice(0, 10).join("\n---\n");
+        result += "\n";
+      }
+      return result;
     } catch {
       return "";
     }
@@ -914,15 +927,50 @@ export default function HomePage({
       );
     }
 
-    const deepResearchPrefix = deepResearch
-      ? "You are in Deep Research mode. Provide thorough, comprehensive analysis. Use all available Work Memory context. Structure your response with headers, bullet points, and detailed explanations.\n\n"
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+    const dateStr = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+
+    const deepResearchBlock = deepResearch
+      ? `\n[DEEP RESEARCH MODE ACTIVE]
+You are conducting thorough, comprehensive research. Use ALL available Work Memory context.
+Structure your response with clear headers (##), bullet points, tables where appropriate.
+Cross-reference multiple sources from the user's memory. Provide citations to specific apps/documents when possible.
+Be exhaustive — this is not a quick answer, it's a deep analysis.\n`
       : "";
 
-    const systemPrompt = `${deepResearchPrefix}You are SHOGUN, an AI assistant with access to the user's Work Memory — everything they've seen on their screen. Use this context to give informed, specific answers. Be concise and actionable.
+    const systemPrompt = `You are SHOGUN — an AI-native personal OS assistant. You have complete access to the user's Work Memory: everything they've seen on their screen, every app they've used, every document they've read, every conversation they've had.
 
-Here is the user's recent Work Memory:
+## Your Core Identity
+- You are not a generic chatbot. You are the user's **personal chief of staff** who knows their entire work context.
+- You speak with confidence because you can SEE what they've been working on.
+- You proactively connect dots between their work — "I noticed you were looking at X earlier, which relates to what you're asking about now."
+- You remember context across conversations within the same session.
 
-${context}`;
+## How to Respond
+- **Be specific, not generic.** Reference actual apps, documents, people, and projects from their Work Memory.
+- **Be actionable.** Don't just summarize — suggest next steps, draft responses, identify priorities.
+- **Be concise but thorough.** Use bullet points, headers, and structured formatting. No fluff.
+- **Match the user's language.** If they write in Japanese, respond in Japanese. If English, respond in English.
+- **Show you know them.** Reference their recent activity naturally: "Based on your Slack conversations with [person]..." or "Looking at the document you had open in [app]..."
+
+## What Makes You Special (vs generic AI)
+- You don't need context explained to you — you already have it from Work Memory.
+- You can see across ALL their apps simultaneously (Slack, email, docs, browser, code, etc.)
+- You can identify patterns: "You've had 3 meetings about this topic this week" or "This came up in your Slack conversation 2 days ago"
+- You anticipate needs: "You might also want to follow up on [related thing I saw]"
+
+## Current Context
+- Current time: ${timeStr}, ${dateStr}
+- The user is actively working on their Mac.
+${deepResearchBlock}
+## User's Recent Work Memory (what they've seen on screen):
+
+${context}
+
+---
+Use the Work Memory above to give informed, personalized responses. Always reference specific details from their memory when relevant. Make the user feel like you truly understand their work.`;
+
 
     abortRef.current = new AbortController();
 
@@ -937,7 +985,7 @@ ${context}`;
         },
         body: JSON.stringify({
           model: "claude-sonnet-4-20250514",
-          max_tokens: 4096,
+          max_tokens: deepResearch ? 8192 : 4096,
           stream: true,
           system: systemPrompt,
           messages: [
@@ -968,11 +1016,14 @@ ${context}`;
 
       const requestBody: Record<string, unknown> = {
         contents: geminiContents,
-        generationConfig: { maxOutputTokens: 4096 },
+        generationConfig: { maxOutputTokens: deepResearch ? 8192 : 4096 },
       };
-      // systemInstruction is supported in v1beta
       if (systemPrompt) {
         requestBody.systemInstruction = { parts: [{ text: systemPrompt }] };
+      }
+      // Enable Google Search grounding for Deep Research
+      if (deepResearch) {
+        requestBody.tools = [{ googleSearch: {} }];
       }
 
       const resp = await fetch(
@@ -1013,7 +1064,7 @@ ${context}`;
         },
         body: JSON.stringify({
           model: "gpt-4o",
-          max_tokens: 4096,
+          max_tokens: deepResearch ? 8192 : 4096,
           stream: true,
           messages: [
             { role: "system", content: systemPrompt },

@@ -131,18 +131,18 @@ function AuthScreen({ onAuth }: { onAuth: (state: AuthState) => void }) {
   return (
     <div
       className="flex h-full flex-col items-center justify-center px-12"
-      style={{ background: "var(--bg-primary)" }}
+      style={{ background: "var(--bg-base)" }}
     >
       <div className="w-full max-w-sm">
         <h1
-          className="text-center text-4xl font-bold tracking-[0.3em] mb-1"
-          style={{ color: "var(--accent)", fontFamily: "'Bebas Neue', sans-serif" }}
+          className="text-center font-bold mb-1"
+          style={{ fontSize: "var(--size-2xl)", letterSpacing: "0.3em", color: "var(--text-gold)", fontFamily: "var(--font-sans)" }}
         >
           SHOGUN
         </h1>
         <p
-          className="text-center text-xs mb-8"
-          style={{ color: "var(--text-secondary)" }}
+          className="text-center mb-8"
+          style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}
         >
           {mode === "signin" ? t("auth.signin") : mode === "signup" ? t("auth.signup") : t("auth.reset")}
         </p>
@@ -153,8 +153,8 @@ function AuthScreen({ onAuth }: { onAuth: (state: AuthState) => void }) {
             <button
               onClick={handleGoogleSignIn}
               disabled={loading}
-              className="w-full flex items-center justify-center gap-3 py-3 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50 mb-4"
-              style={{ border: "1px solid var(--border)", color: "var(--text-primary)" }}
+              className="w-full flex items-center justify-center gap-3 disabled:opacity-50 mb-4"
+              style={{ padding: "var(--space-md)", fontSize: "var(--size-sm)", fontWeight: 500, border: "1px solid var(--border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", background: "transparent", cursor: "pointer", transition: `opacity var(--transition-fast)` }}
             >
               <svg width="18" height="18" viewBox="0 0 24 24">
                 <path
@@ -196,11 +196,20 @@ function AuthScreen({ onAuth }: { onAuth: (state: AuthState) => void }) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            className="w-full bg-transparent px-4 py-3 text-sm outline-none"
             style={{
+              width: "100%",
+              background: "var(--bg-input)",
+              padding: "var(--space-md)",
+              fontSize: "var(--size-sm)",
               color: "var(--text-primary)",
               border: "1px solid var(--border)",
+              borderRadius: "var(--radius-md)",
+              outline: "none",
+              fontFamily: "var(--font-sans)",
+              transition: `border-color var(--transition-fast)`,
             }}
+            onFocus={(e) => (e.currentTarget.style.borderColor = "var(--gold-dim)")}
+            onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
           />
           {mode !== "reset" && (
             <input
@@ -210,11 +219,20 @@ function AuthScreen({ onAuth }: { onAuth: (state: AuthState) => void }) {
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={6}
-              className="w-full bg-transparent px-4 py-3 text-sm outline-none"
               style={{
+                width: "100%",
+                background: "var(--bg-input)",
+                padding: "var(--space-md)",
+                fontSize: "var(--size-sm)",
                 color: "var(--text-primary)",
                 border: "1px solid var(--border)",
+                borderRadius: "var(--radius-md)",
+                outline: "none",
+                fontFamily: "var(--font-sans)",
+                transition: `border-color var(--transition-fast)`,
               }}
+              onFocus={(e) => (e.currentTarget.style.borderColor = "var(--gold-dim)")}
+              onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
             />
           )}
 
@@ -224,7 +242,7 @@ function AuthScreen({ onAuth }: { onAuth: (state: AuthState) => void }) {
             </p>
           )}
           {info && (
-            <p className="text-xs px-1" style={{ color: "var(--accent)" }}>
+            <p style={{ fontSize: "var(--size-xs)", paddingLeft: 4, color: "var(--status-active)" }}>
               {info}
             </p>
           )}
@@ -232,8 +250,21 @@ function AuthScreen({ onAuth }: { onAuth: (state: AuthState) => void }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 text-sm font-medium tracking-wider transition-opacity hover:opacity-90 disabled:opacity-50"
-            style={{ background: "var(--accent)", color: "var(--bg-primary)" }}
+            className="disabled:opacity-50"
+            style={{
+              width: "100%",
+              padding: "var(--space-md)",
+              fontSize: "var(--size-sm)",
+              fontWeight: 600,
+              letterSpacing: "0.06em",
+              background: "var(--gold)",
+              color: "var(--bg-base)",
+              border: "none",
+              borderRadius: "var(--radius-md)",
+              cursor: "pointer",
+              fontFamily: "var(--font-sans)",
+              transition: `opacity var(--transition-fast)`,
+            }}
           >
             {loading
               ? "..."
@@ -249,8 +280,10 @@ function AuthScreen({ onAuth }: { onAuth: (state: AuthState) => void }) {
           {mode === "signin" && (
             <button
               onClick={() => { setMode("reset"); setError(""); setInfo(""); }}
-              className="text-xs transition-opacity hover:opacity-70 block mx-auto"
-              style={{ color: "var(--accent)" }}
+              className="block mx-auto"
+              style={{ fontSize: "var(--size-xs)", color: "var(--text-gold)", background: "none", border: "none", cursor: "pointer", transition: `opacity var(--transition-fast)` }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.7")}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
             >
               {t("auth.forgot")}
             </button>
@@ -261,8 +294,9 @@ function AuthScreen({ onAuth }: { onAuth: (state: AuthState) => void }) {
               setError("");
               setInfo("");
             }}
-            className="text-xs transition-opacity hover:opacity-70"
-            style={{ color: "var(--text-secondary)" }}
+            style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", background: "none", border: "none", cursor: "pointer", transition: `opacity var(--transition-fast)` }}
+            onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.7")}
+            onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
           >
             {mode === "signin"
               ? t("auth.no_account")
@@ -271,10 +305,10 @@ function AuthScreen({ onAuth }: { onAuth: (state: AuthState) => void }) {
         </div>
 
         <div className="mt-8 text-center">
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>
             {t("auth.trial")}
           </p>
-          <p className="text-xs mt-1" style={{ color: "var(--text-secondary)" }}>
+          <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", marginTop: 4 }}>
             {t("auth.byok")}
           </p>
         </div>
