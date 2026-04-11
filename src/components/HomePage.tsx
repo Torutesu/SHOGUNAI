@@ -779,44 +779,40 @@ export default function HomePage({
   };
 
   // Load API key settings
-  // Load API keys from Tauri settings OR localStorage fallback
+  // Load API keys — priority: last selected > anthropic > openai > google
   const loadApiKey = useCallback(() => {
+    const preferredProvider = localStorage.getItem("shogun_preferred_provider");
+    const providerPriority = preferredProvider
+      ? [preferredProvider, "anthropic", "openai", "google"].filter((v, i, a) => a.indexOf(v) === i)
+      : ["anthropic", "openai", "google"];
+
     invoke<{
       api_keys: Array<{ provider: string; key: string; enabled: boolean }>;
     }>("get_settings")
       .then((settings) => {
-        console.log("[SHOGUN] Loaded API keys:", settings.api_keys?.map((k) => ({ provider: k.provider, enabled: k.enabled, hasKey: !!k.key })));
-        const key = settings.api_keys.find((k) => k.enabled && k.key);
-        if (key) {
-          setChatSettings({
-            apiKey: key.key,
-            provider: key.provider as "anthropic" | "openai" | "google",
-          });
-          return;
+        // Try Tauri settings first (keys from Keychain)
+        for (const p of providerPriority) {
+          const k = settings.api_keys.find((x) => x.provider === p && x.enabled && x.key);
+          if (k) {
+            setChatSettings({ apiKey: k.key, provider: p as "anthropic" | "openai" | "google" });
+            return;
+          }
         }
-        // If Tauri returned keys but without the actual key value (skip_serializing issue),
-        // try to find any provider entry and use localStorage backup
-        const anyProvider = settings.api_keys.find((k) => k.enabled);
-        if (anyProvider) {
-          const lsKey = localStorage.getItem(`shogun_apikey_${anyProvider.provider}`);
+        // Fallback: try localStorage for any provider
+        for (const p of providerPriority) {
+          const lsKey = localStorage.getItem(`shogun_apikey_${p}`);
           if (lsKey) {
-            setChatSettings({
-              apiKey: lsKey,
-              provider: anyProvider.provider as "anthropic" | "openai" | "google",
-            });
+            setChatSettings({ apiKey: lsKey, provider: p as "anthropic" | "openai" | "google" });
+            return;
           }
         }
       })
-      .catch((err) => {
-        console.warn("[SHOGUN] invoke get_settings failed, trying localStorage:", err);
-        // Fallback: load from localStorage directly
-        for (const p of ["anthropic", "openai", "google"]) {
+      .catch(() => {
+        // Tauri not available — use localStorage only
+        for (const p of providerPriority) {
           const lsKey = localStorage.getItem(`shogun_apikey_${p}`);
           if (lsKey) {
-            setChatSettings({
-              apiKey: lsKey,
-              provider: p as "anthropic" | "openai" | "google",
-            });
+            setChatSettings({ apiKey: lsKey, provider: p as "anthropic" | "openai" | "google" });
             return;
           }
         }
