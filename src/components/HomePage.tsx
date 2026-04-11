@@ -779,7 +779,8 @@ export default function HomePage({
   };
 
   // Load API key settings
-  useEffect(() => {
+  // Load API keys — re-run when component is visible (e.g., after Settings closes)
+  const loadApiKey = useCallback(() => {
     invoke<{
       api_keys: Array<{ provider: string; key: string; enabled: boolean }>;
     }>("get_settings")
@@ -794,6 +795,19 @@ export default function HomePage({
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    loadApiKey();
+    // Also reload when window gets focus (after Settings modal closes)
+    const onFocus = () => loadApiKey();
+    window.addEventListener("focus", onFocus);
+    // Poll every 5s to pick up key changes from Settings
+    const interval = setInterval(loadApiKey, 5000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      clearInterval(interval);
+    };
+  }, [loadApiKey]);
 
   // Auto-scroll to bottom
   useEffect(() => {
@@ -918,35 +932,52 @@ ${context}`;
 
       return streamAnthropicResponse(resp);
     } else if (chatSettings.provider === "google") {
-      // Gemini API (non-streaming for simplicity, then return full text)
+      // Gemini API
+      const geminiContents = [];
+      // Add history (Gemini requires alternating user/model, starting with user)
+      for (const m of history) {
+        geminiContents.push({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content }],
+        });
+      }
+      geminiContents.push({ role: "user", parts: [{ text: userMessage }] });
+
+      const requestBody: Record<string, unknown> = {
+        contents: geminiContents,
+        generationConfig: { maxOutputTokens: 4096 },
+      };
+      // systemInstruction is supported in v1beta
+      if (systemPrompt) {
+        requestBody.systemInstruction = { parts: [{ text: systemPrompt }] };
+      }
+
       const resp = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${chatSettings.apiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              ...history.map((m) => ({
-                role: m.role === "assistant" ? "model" : "user",
-                parts: [{ text: m.content }],
-              })),
-              { role: "user", parts: [{ text: userMessage }] },
-            ],
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            generationConfig: { maxOutputTokens: 4096 },
-          }),
+          body: JSON.stringify(requestBody),
           signal: abortRef.current.signal,
         },
       );
 
       if (!resp.ok) {
-        const errBody = await resp.json().catch(() => ({}));
-        const errMsg = (errBody as any)?.error?.message || `Gemini API error: ${resp.status}`;
+        const errText = await resp.text().catch(() => "");
+        let errMsg = `Gemini API error: ${resp.status}`;
+        try {
+          const errJson = JSON.parse(errText);
+          errMsg = errJson?.error?.message || errMsg;
+        } catch { /* use default */ }
         throw new Error(errMsg);
       }
 
       const data = await resp.json();
-      const text = (data as any)?.candidates?.[0]?.content?.parts?.[0]?.text || "No response from Gemini";
+      const text = (data as any)?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) {
+        const blockReason = (data as any)?.candidates?.[0]?.finishReason;
+        throw new Error(`Gemini returned no text. Finish reason: ${blockReason || "unknown"}`);
+      }
       setStreamingContent(text);
       return text;
     } else {
