@@ -172,12 +172,15 @@ function SettingsPage({
   const [assistantNotes, setAssistantNotes] = useState(() => lsGet("shogun_assistant_notes", ""));
 
   // Subscription
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("annual");
   const [referralCode, setReferralCode] = useState("");
 
   // Data controls
   const [deleteFeedback, setDeleteFeedback] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+
+  // Chat feedback
+  const [chatSaveFeedback, setChatSaveFeedback] = useState("");
 
   const apiUrl = import.meta.env.VITE_API_URL || "";
 
@@ -256,8 +259,29 @@ function SettingsPage({
   useEffect(() => { lsSet("shogun_extra_wide_chat", String(extraWideChat)); }, [extraWideChat]);
   useEffect(() => {
     lsSet("shogun_font_size", fontSize);
-    const sizeMap: Record<string, string> = { small: "14px", normal: "16px", large: "18px" };
-    document.documentElement.style.fontSize = sizeMap[fontSize] ?? "16px";
+    const root = document.documentElement.style;
+    if (fontSize === "small") {
+      root.setProperty("--size-xs", "10px");
+      root.setProperty("--size-sm", "12px");
+      root.setProperty("--size-base", "14px");
+      root.setProperty("--size-md", "16px");
+      root.setProperty("--size-lg", "19px");
+      root.setProperty("--size-xl", "25px");
+    } else if (fontSize === "large") {
+      root.setProperty("--size-xs", "13px");
+      root.setProperty("--size-sm", "15px");
+      root.setProperty("--size-base", "17px");
+      root.setProperty("--size-md", "19px");
+      root.setProperty("--size-lg", "24px");
+      root.setProperty("--size-xl", "32px");
+    } else {
+      root.setProperty("--size-xs", "11px");
+      root.setProperty("--size-sm", "13px");
+      root.setProperty("--size-base", "15px");
+      root.setProperty("--size-md", "17px");
+      root.setProperty("--size-lg", "21px");
+      root.setProperty("--size-xl", "28px");
+    }
   }, [fontSize]);
   useEffect(() => { lsSet("shogun_code_block_wrapping", String(codeBlockWrapping)); }, [codeBlockWrapping]);
 
@@ -497,40 +521,46 @@ function SettingsPage({
 
       {/* App list with toggles */}
       <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {(privacyTab === "apps" ? (settings.excluded_apps.length > 0 ? settings.excluded_apps : ["Safari", "Mail", "Messages"]) : ["twitter.com", "facebook.com", "reddit.com"])
+        {privacyTab === "apps" && settings.excluded_apps.length === 0 && !privacySearch && (
+          <div style={{ padding: "16px 12px", textAlign: "center" }}>
+            <span style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>No excluded apps. Add one below.</span>
+          </div>
+        )}
+        {(privacyTab === "apps" ? settings.excluded_apps : [])
           .filter((item) => !privacySearch || item.toLowerCase().includes(privacySearch.toLowerCase()))
-          .map((item) => {
-            const isExcluded = settings.excluded_apps.includes(item);
-            return (
-              <div
-                key={item}
+          .map((item) => (
+            <div
+              key={item}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "10px 12px",
+                borderBottom: "1px solid var(--border-subtle)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
+                <div style={{ width: 28, height: 28, borderRadius: "var(--radius-sm)", background: "var(--bg-surface-alt)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>{item.charAt(0).toUpperCase()}</span>
+                </div>
+                <span style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>{item}</span>
+              </div>
+              <button
+                onClick={() => handleRemoveApp(item)}
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  padding: "10px 12px",
-                  borderBottom: "1px solid var(--border-subtle)",
+                  background: "none",
+                  border: "1px solid var(--status-error)",
+                  borderRadius: "var(--radius-md)",
+                  color: "var(--status-error)",
+                  fontSize: "var(--size-xs)",
+                  padding: "4px 10px",
+                  cursor: "pointer",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
-                  <div style={{ width: 28, height: 28, borderRadius: "var(--radius-sm)", background: "var(--bg-surface-alt)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <span style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>{item.charAt(0).toUpperCase()}</span>
-                  </div>
-                  <span style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>{item}</span>
-                </div>
-                <Toggle
-                  value={isExcluded}
-                  onChange={async (v) => {
-                    if (v && !isExcluded) {
-                      try { await invoke("add_excluded_app", { app: item }); } catch { /* ignore */ }
-                      if (settings) setSettings({ ...settings, excluded_apps: [...settings.excluded_apps, item] });
-                    }
-                    if (!v && isExcluded) handleRemoveApp(item);
-                  }}
-                />
-              </div>
-            );
-          })}
+                Remove
+              </button>
+            </div>
+          ))}
       </div>
 
       {/* Add app manually */}
@@ -560,10 +590,10 @@ function SettingsPage({
     <div className="animate-fadeIn" style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
       <label style={labelStyle}>Manage Context Collected</label>
       {[
-        { label: "Delete Last Hour of Context", action: "Delete", key: "hour" },
-        { label: "Delete Last Day of Context", action: "Delete", key: "day" },
-        { label: "Delete Context for Custom Time Period", action: "Select", key: "custom" },
-        { label: "Delete All Context", action: "Delete", key: "all" },
+        { label: "Delete Last Hour of Context", action: "Delete", key: "hour", days: 0 },
+        { label: "Delete Last Day of Context", action: "Delete", key: "day", days: 1 },
+        { label: "Delete Last Week of Context", action: "Delete", key: "week", days: 7 },
+        { label: "Delete All Context", action: "Delete", key: "all", days: 0 },
       ].map((item) => (
         <div key={item.label} style={{ ...cardStyle, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>{item.label}</span>
@@ -571,26 +601,27 @@ function SettingsPage({
             {deleteConfirm === item.key && (
               <span style={{ fontSize: "var(--size-xs)", color: "var(--status-error)" }}>Are you sure?</span>
             )}
+            {deleteConfirm === item.key && (
+              <button
+                onClick={() => setDeleteConfirm(null)}
+                style={{ background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", color: "var(--text-secondary)", fontSize: "var(--size-xs)", fontWeight: 600, padding: "6px 12px", cursor: "pointer" }}
+              >
+                Cancel
+              </button>
+            )}
             <button
               onClick={async () => {
-                // Require confirmation for "Delete All"
-                if (item.key === "all" && deleteConfirm !== "all") {
-                  setDeleteConfirm("all");
+                if (deleteConfirm !== item.key) {
+                  setDeleteConfirm(item.key);
                   return;
                 }
                 setDeleteConfirm(null);
                 try {
-                  if (item.key === "hour") {
-                    // Delete captures from approximately the last hour (use fractional day)
-                    await invoke("cleanup_old_captures", { days: 0 }).catch(() => {});
-                  } else if (item.key === "day") {
-                    await invoke("cleanup_old_captures", { days: 1 }).catch(() => {});
-                  } else if (item.key === "all") {
-                    await invoke("cleanup_old_captures", { days: 0 }).catch(() => {});
-                  }
-                  setDeleteFeedback(`Deleted: ${item.label}`);
-                } catch {
-                  setDeleteFeedback(`Deleted: ${item.label}`);
+                  await invoke("cleanup_old_captures", { days: item.days });
+                  setDeleteFeedback(`Success: ${item.label}`);
+                } catch (e) {
+                  console.error("cleanup_old_captures failed:", e);
+                  setDeleteFeedback(`Failed to delete. Please try again.`);
                 }
                 setTimeout(() => setDeleteFeedback(""), 3000);
               }}
@@ -709,8 +740,8 @@ function SettingsPage({
           style={{ ...inputStyle, resize: "vertical", lineHeight: 1.6 }}
         />
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "var(--space-sm)" }}>
-          <span style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>
-            {hasUnsavedInstructions ? "Unsaved changes" : "No unsaved changes"}
+          <span style={{ fontSize: "var(--size-xs)", color: chatSaveFeedback ? "var(--text-gold)" : "var(--text-secondary)" }}>
+            {chatSaveFeedback || (hasUnsavedInstructions ? "Unsaved changes" : "No unsaved changes")}
           </span>
           <div style={{ display: "flex", gap: "var(--space-sm)" }}>
             <button
@@ -721,7 +752,12 @@ function SettingsPage({
               Discard
             </button>
             <button
-              onClick={() => { setSavedInstructions(customInstructions); lsSet("shogun_custom_instructions", customInstructions); }}
+              onClick={() => {
+                setSavedInstructions(customInstructions);
+                lsSet("shogun_custom_instructions", customInstructions);
+                setChatSaveFeedback("Custom instructions saved");
+                setTimeout(() => setChatSaveFeedback(""), 3000);
+              }}
               disabled={!hasUnsavedInstructions}
               style={{ background: hasUnsavedInstructions ? "var(--gold)" : "var(--border)", color: hasUnsavedInstructions ? "var(--bg-base)" : "var(--text-disabled)", border: "none", borderRadius: "var(--radius-md)", fontSize: "var(--size-xs)", fontWeight: 600, padding: "6px 14px", cursor: "pointer" }}
             >
@@ -941,7 +977,12 @@ function SettingsPage({
                 transition: "var(--transition-fast)",
               }}
             >
-              {cycle === "monthly" ? "Monthly" : "Annual"}
+              {cycle === "monthly" ? "Monthly" : (
+              <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                Annual
+                <span style={{ fontSize: 9, background: "var(--status-active)", color: "#fff", padding: "1px 5px", borderRadius: "var(--radius-full)", fontWeight: 600 }}>Recommended</span>
+              </span>
+            )}
             </button>
           ))}
         </div>
@@ -952,13 +993,17 @@ function SettingsPage({
         {[
           {
             name: "Standard",
-            price: billingCycle === "monthly" ? "$49" : "$39",
+            monthlyPrice: "$49",
+            annualPrice: "$39",
+            annualTotal: "$468/year",
             period: "/mo",
             features: ["Screen capture & Work Memory", "Chat with context", "3 agents", "Community support"],
           },
           {
             name: "Pro",
-            price: billingCycle === "monthly" ? "$99" : "$79",
+            monthlyPrice: "$99",
+            annualPrice: "$79",
+            annualTotal: "$948/year",
             period: "/mo",
             features: ["Everything in Standard", "Unlimited agents", "BYOK support", "Meeting transcription", "Priority support", "Custom integrations"],
             highlight: true,
@@ -974,8 +1019,20 @@ function SettingsPage({
           >
             <h3 style={{ fontSize: "var(--size-sm)", fontWeight: 600, color: "var(--text-primary)", marginBottom: 4 }}>{plan.name}</h3>
             <div style={{ marginBottom: "var(--space-md)" }}>
-              <span style={{ fontSize: "var(--size-xl)", fontWeight: 700, color: "var(--text-primary)" }}>{plan.price}</span>
+              <span style={{ fontSize: "var(--size-xl)", fontWeight: 700, color: "var(--text-primary)" }}>
+                {billingCycle === "annual" ? plan.annualPrice : plan.monthlyPrice}
+              </span>
               <span style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>{plan.period}</span>
+              {billingCycle === "annual" && (
+                <span style={{ marginLeft: 6, fontSize: 10, background: "rgba(76, 175, 80, 0.15)", color: "#4CAF50", padding: "2px 6px", borderRadius: "var(--radius-full)", fontWeight: 600 }}>
+                  Save 20%
+                </span>
+              )}
+              {billingCycle === "annual" && (
+                <div style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", marginTop: 2 }}>
+                  Billed annually at {plan.annualTotal}
+                </div>
+              )}
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {plan.features.map((feature) => (

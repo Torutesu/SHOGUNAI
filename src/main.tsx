@@ -24,8 +24,29 @@ try {
   }
   const fontSize = localStorage.getItem("shogun_font_size");
   if (fontSize) {
-    const map: Record<string, string> = { small: "14px", normal: "16px", large: "18px" };
-    document.documentElement.style.fontSize = map[fontSize] ?? "16px";
+    const r = document.documentElement.style;
+    if (fontSize === "small") {
+      r.setProperty("--size-xs", "10px");
+      r.setProperty("--size-sm", "12px");
+      r.setProperty("--size-base", "14px");
+      r.setProperty("--size-md", "16px");
+      r.setProperty("--size-lg", "19px");
+      r.setProperty("--size-xl", "25px");
+    } else if (fontSize === "large") {
+      r.setProperty("--size-xs", "13px");
+      r.setProperty("--size-sm", "15px");
+      r.setProperty("--size-base", "17px");
+      r.setProperty("--size-md", "19px");
+      r.setProperty("--size-lg", "24px");
+      r.setProperty("--size-xl", "32px");
+    } else {
+      r.setProperty("--size-xs", "11px");
+      r.setProperty("--size-sm", "13px");
+      r.setProperty("--size-base", "15px");
+      r.setProperty("--size-md", "17px");
+      r.setProperty("--size-lg", "21px");
+      r.setProperty("--size-xl", "28px");
+    }
   }
 } catch { /* ignore */ }
 
