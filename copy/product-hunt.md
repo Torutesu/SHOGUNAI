@@ -150,9 +150,9 @@ SHOGUN flips that.
   → Builds a persistent memory of your work
   → Runs agents while you sleep
 
-Bring your own API key. We charge $0 for AI.
+Free tier to try. BYOK on Pro — we charge $0 for AI.
 
-7-day free trial, no CC.
+Start free, no CC.
 
 [PH link]
 

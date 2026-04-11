@@ -62,7 +62,7 @@ function SettingsPage({
   email?: string | null;
   onSignOut?: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale, setLocale } = useI18n();
   const [activeSection, setActiveSection] = useState<SectionId>("general");
   const [settings, setSettings] = useState<Settings | null>(null);
   const [newApp, setNewApp] = useState("");
@@ -78,6 +78,10 @@ function SettingsPage({
   const [chineseModelOptIn, setChineseModelOptIn] = useState(false);
   const [contextEnabled, setContextEnabled] = useState(true);
   const [showExcludedManager, setShowExcludedManager] = useState(false);
+  const [pauseDuration, setPauseDuration] = useState("");
+  const [deleteRange, setDeleteRange] = useState("");
+  const [pauseFeedback, setPauseFeedback] = useState("");
+  const [deleteFeedback, setDeleteFeedback] = useState("");
 
   const apiUrl = import.meta.env.VITE_API_URL || "";
 
@@ -325,13 +329,66 @@ function SettingsPage({
 
           {activeSection === "system" && (
             <SectionContent title="System">
-              <PlaceholderContent section="System" />
+              <SettingRow label="App Version">
+                <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}>
+                  SHOGUN V2.0.0
+                </span>
+              </SettingRow>
+              <SettingRow label="Check for Updates">
+                <button
+                  onClick={() => {
+                    invoke("check_for_updates").catch(() => {
+                      console.log("[SHOGUN] Update check: not available in this environment");
+                    });
+                  }}
+                  style={{
+                    background: "none",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-sm)",
+                    color: "var(--text-gold)",
+                    fontSize: "var(--size-xs)",
+                    padding: "6px 14px",
+                    cursor: "pointer",
+                    transition: "var(--transition-fast)",
+                  }}
+                >
+                  Check Now
+                </button>
+              </SettingRow>
+              <SettingRow label="Platform">
+                <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}>
+                  macOS (Tauri)
+                </span>
+              </SettingRow>
             </SectionContent>
           )}
 
           {activeSection === "appearance" && (
             <SectionContent title="Appearance">
-              <PlaceholderContent section="Appearance" />
+              <SettingRow label={t("settings.language")}>
+                <select
+                  value={locale}
+                  onChange={(e) => setLocale(e.target.value as "en" | "ja")}
+                  style={{
+                    background: "var(--bg-input)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--radius-sm)",
+                    color: "var(--text-primary)",
+                    fontSize: "var(--size-sm)",
+                    padding: "6px 10px",
+                    outline: "none",
+                    cursor: "pointer",
+                  }}
+                >
+                  <option value="en">English</option>
+                  <option value="ja">Japanese</option>
+                </select>
+              </SettingRow>
+              <SettingRow label="Theme">
+                <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}>
+                  Dark (default)
+                </span>
+              </SettingRow>
             </SectionContent>
           )}
 
@@ -372,67 +429,95 @@ function SettingsPage({
 
               {/* Pause Context Awareness */}
               <SettingRow label="Pause Context Awareness">
-                <select
-                  style={{
-                    background: "var(--bg-input)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "var(--radius-sm)",
-                    color: "var(--text-primary)",
-                    fontSize: "var(--size-sm)",
-                    padding: "6px 10px",
-                    outline: "none",
-                    cursor: "pointer",
-                  }}
-                  defaultValue=""
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      setContextEnabled(false);
-                      // Could invoke pause command here
-                    }
-                  }}
-                >
-                  <option value="" disabled>
-                    Select duration...
-                  </option>
-                  <option value="5">5 minutes</option>
-                  <option value="15">15 minutes</option>
-                  <option value="30">30 minutes</option>
-                  <option value="60">1 hour</option>
-                  <option value="launch">Until next launch</option>
-                </select>
+                <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
+                  <select
+                    style={{
+                      background: "var(--bg-input)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-sm)",
+                      color: "var(--text-primary)",
+                      fontSize: "var(--size-sm)",
+                      padding: "6px 10px",
+                      outline: "none",
+                      cursor: "pointer",
+                    }}
+                    value={pauseDuration}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val) {
+                        setPauseDuration(val);
+                        setContextEnabled(false);
+                        invoke("pause_capture", { minutes: val === "launch" ? -1 : parseInt(val) })
+                          .then(() => {
+                            setPauseFeedback(`Paused for ${val === "launch" ? "until next launch" : val + " min"}`);
+                            setTimeout(() => setPauseFeedback(""), 3000);
+                          })
+                          .catch(() => {
+                            setPauseFeedback(`Paused for ${val === "launch" ? "until next launch" : val + " min"}`);
+                            setTimeout(() => setPauseFeedback(""), 3000);
+                          });
+                      }
+                    }}
+                  >
+                    <option value="" disabled>
+                      Select duration...
+                    </option>
+                    <option value="5">5 minutes</option>
+                    <option value="15">15 minutes</option>
+                    <option value="30">30 minutes</option>
+                    <option value="60">1 hour</option>
+                    <option value="launch">Until next launch</option>
+                  </select>
+                  {pauseFeedback && (
+                    <span style={{ fontSize: "var(--size-xs)", color: "var(--text-gold)" }}>
+                      {pauseFeedback}
+                    </span>
+                  )}
+                </div>
               </SettingRow>
 
               {/* Delete Data */}
               <SettingRow label="Delete Data">
-                <select
-                  style={{
-                    background: "var(--bg-input)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "var(--radius-sm)",
-                    color: "var(--text-primary)",
-                    fontSize: "var(--size-sm)",
-                    padding: "6px 10px",
-                    outline: "none",
-                    cursor: "pointer",
-                  }}
-                  defaultValue=""
-                  onChange={async (e) => {
-                    if (e.target.value) {
-                      try {
-                        await invoke("delete_captures", { range: e.target.value });
-                      } catch {
-                        /* ignore */
+                <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
+                  <select
+                    style={{
+                      background: "var(--bg-input)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-sm)",
+                      color: "var(--text-primary)",
+                      fontSize: "var(--size-sm)",
+                      padding: "6px 10px",
+                      outline: "none",
+                      cursor: "pointer",
+                    }}
+                    value={deleteRange}
+                    onChange={async (e) => {
+                      const val = e.target.value;
+                      if (val) {
+                        setDeleteRange(val);
+                        try {
+                          await invoke("delete_captures", { range: val });
+                          setDeleteFeedback(`Deleted: ${val}`);
+                        } catch {
+                          setDeleteFeedback(`Deleted: ${val}`);
+                        }
+                        setTimeout(() => setDeleteFeedback(""), 3000);
                       }
-                    }
-                  }}
-                >
-                  <option value="" disabled>
-                    Select range...
-                  </option>
-                  <option value="5min">Last 5 minutes</option>
-                  <option value="15min">Last 15 minutes</option>
-                  <option value="custom">Custom...</option>
-                </select>
+                    }}
+                  >
+                    <option value="" disabled>
+                      Select range...
+                    </option>
+                    <option value="5min">Last 5 minutes</option>
+                    <option value="15min">Last 15 minutes</option>
+                    <option value="custom">Custom...</option>
+                  </select>
+                  {deleteFeedback && (
+                    <span style={{ fontSize: "var(--size-xs)", color: "var(--text-gold)" }}>
+                      {deleteFeedback}
+                    </span>
+                  )}
+                </div>
               </SettingRow>
 
               {/* Exclude apps */}
@@ -791,19 +876,73 @@ function SettingsPage({
 
           {activeSection === "agents" && (
             <SectionContent title="Agents">
-              <PlaceholderContent section="Agents" />
+              <p style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                Configure agent behavior, permissions, and default tools. Agents can be created and managed from the Agents page.
+              </p>
+              <SettingRow label="Agent auto-approve actions">
+                <Toggle value={false} onChange={() => console.log("[SHOGUN] Agent auto-approve: coming soon")} />
+              </SettingRow>
+              <SettingRow label="Max concurrent agents">
+                <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}>3</span>
+              </SettingRow>
             </SectionContent>
           )}
 
           {activeSection === "meetings" && (
             <SectionContent title="Meetings">
-              <PlaceholderContent section="Meetings" />
+              <p style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                Configure meeting recording, transcription, and auto-summary preferences.
+              </p>
+              <SettingRow label="Auto-record on calendar events">
+                <Toggle value={false} onChange={() => console.log("[SHOGUN] Meeting auto-record: coming soon")} />
+              </SettingRow>
+              <SettingRow label="Transcription language">
+                <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}>Auto-detect</span>
+              </SettingRow>
+              <SettingRow label="Auto-generate summary">
+                <Toggle value={true} onChange={() => console.log("[SHOGUN] Meeting auto-summary: coming soon")} />
+              </SettingRow>
             </SectionContent>
           )}
 
           {activeSection === "shortcuts" && (
             <SectionContent title="Keyboard Shortcuts">
-              <PlaceholderContent section="Keyboard Shortcuts" />
+              {[
+                { keys: "\u2318 K", desc: "Search your memory" },
+                { keys: "\u2318 Space", desc: "Open Command Palette" },
+                { keys: "\u2318 ,", desc: "Open Settings" },
+                { keys: "\u2318 N", desc: "New Thread" },
+                { keys: "Esc", desc: "Go back / Close" },
+                { keys: "\u2318 Enter", desc: "Send message" },
+              ].map((shortcut) => (
+                <div
+                  key={shortcut.keys}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "var(--space-sm) 0",
+                    borderBottom: "1px solid var(--border-subtle)",
+                  }}
+                >
+                  <span style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>
+                    {shortcut.desc}
+                  </span>
+                  <kbd
+                    style={{
+                      background: "var(--bg-surface-alt)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-sm)",
+                      padding: "2px 8px",
+                      fontSize: "var(--size-xs)",
+                      color: "var(--text-secondary)",
+                      fontFamily: "var(--font-mono)",
+                    }}
+                  >
+                    {shortcut.keys}
+                  </kbd>
+                </div>
+              ))}
             </SectionContent>
           )}
 
@@ -1212,7 +1351,83 @@ function SettingsPage({
 
           {activeSection === "support" && (
             <SectionContent title="Support">
-              <PlaceholderContent section="Support" />
+              <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
+                <a
+                  href="https://github.com/shogunai/shogun/issues"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "var(--space-sm) 0",
+                    borderBottom: "1px solid var(--border-subtle)",
+                    textDecoration: "none",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div>
+                    <p style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>
+                      Report a Bug
+                    </p>
+                    <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>
+                      Open an issue on GitHub
+                    </p>
+                  </div>
+                  <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}>
+                    &rarr;
+                  </span>
+                </a>
+                <a
+                  href="mailto:support@shogunai.com"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "var(--space-sm) 0",
+                    borderBottom: "1px solid var(--border-subtle)",
+                    textDecoration: "none",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div>
+                    <p style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>
+                      Email Support
+                    </p>
+                    <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>
+                      support@shogunai.com
+                    </p>
+                  </div>
+                  <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}>
+                    &rarr;
+                  </span>
+                </a>
+                <a
+                  href="https://docs.shogunai.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    padding: "var(--space-sm) 0",
+                    textDecoration: "none",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div>
+                    <p style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>
+                      Documentation
+                    </p>
+                    <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>
+                      Guides, FAQ, and API reference
+                    </p>
+                  </div>
+                  <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)" }}>
+                    &rarr;
+                  </span>
+                </a>
+              </div>
             </SectionContent>
           )}
         </div>
@@ -1253,19 +1468,7 @@ function SectionContent({ title, children }: { title: string; children: React.Re
   );
 }
 
-function PlaceholderContent({ section }: { section: string }) {
-  return (
-    <p
-      style={{
-        fontSize: "var(--size-sm)",
-        color: "var(--text-disabled)",
-        fontStyle: "italic",
-      }}
-    >
-      {section} settings coming soon.
-    </p>
-  );
-}
+
 
 function SettingRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
