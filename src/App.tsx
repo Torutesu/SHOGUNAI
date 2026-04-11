@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { LanguageToggle } from "./i18n";
 import Sidebar, { type Page as SidebarPage } from "./components/Sidebar";
 import HomePage, { type Message } from "./components/HomePage";
-import SearchBar from "./components/SearchBar";
+import SearchBar, { type SearchMode } from "./components/SearchBar";
 import CaptureList from "./components/CaptureList";
 import CaptureDetail from "./components/CaptureDetail";
 import MeetingNotesPage from "./components/MeetingNotesPage";
@@ -52,6 +52,7 @@ function App() {
   const [hasMore, setHasMore] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [searchMode, setSearchMode] = useState<SearchMode>("local");
   const [showSettings, setShowSettings] = useState(false);
   const [settingsInitialSection, setSettingsInitialSection] = useState<string | undefined>();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -266,7 +267,47 @@ function App() {
     return () => window.removeEventListener("keydown", handler);
   }, [page, commandPaletteOpen, showSettings, handleNewThread]);
 
-  // Search
+  // Check if semantic search is available (API URL configured + authenticated)
+  const apiUrl = import.meta.env.VITE_API_URL || "";
+  const semanticAvailable = !!apiUrl && !!authState?.is_authenticated && authState?.user_id !== "local";
+
+  // Semantic search via cloud API
+  const searchSemantic = useCallback(async (q: string, append = false) => {
+    if (!apiUrl) return;
+    setSearchLoading(true);
+    try {
+      const token = await invoke<string>("get_access_token").catch(() => "");
+      const offset = append ? captures.length : 0;
+      const mode = searchMode === "hybrid" ? "semantic" : "semantic";
+      const resp = await fetch(
+        `${apiUrl}/search?q=${encodeURIComponent(q)}&mode=${mode}&limit=${PAGE_SIZE}&offset=${offset}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!resp.ok) throw new Error(`Search API error: ${resp.status}`);
+      const data = await resp.json();
+      const results: Capture[] = (data.results || []).map((r: any) => ({
+        id: r.id || r.local_id || 0,
+        app_name: r.app_name || "",
+        window_title: r.window_title || "",
+        content: r.content || "",
+        captured_at: r.captured_at || "",
+      }));
+      if (append) {
+        setCaptures((prev) => [...prev, ...results]);
+      } else {
+        setCaptures(results);
+      }
+      setHasMore(results.length >= PAGE_SIZE);
+    } catch (e) {
+      console.error("Semantic search failed, falling back to local:", e);
+      // Fallback to local search
+      search(q, append);
+    } finally {
+      setSearchLoading(false);
+    }
+  }, [apiUrl, captures.length, searchMode]);
+
+  // Local text search
   const search = useCallback(async (q: string, append = false) => {
     setSearchLoading(true);
     try {
@@ -284,6 +325,53 @@ function App() {
       setSearchLoading(false);
     }
   }, [captures.length]);
+
+  // Hybrid search: local first, then merge semantic results
+  const searchHybrid = useCallback(async (q: string, append = false) => {
+    setSearchLoading(true);
+    try {
+      const offset = append ? captures.length : 0;
+      // Start both searches in parallel
+      const [localResults, semanticResp] = await Promise.allSettled([
+        invoke<Capture[]>("search_captures", { query: q, limit: PAGE_SIZE, offset }),
+        (async () => {
+          if (!apiUrl) return [];
+          const token = await invoke<string>("get_access_token").catch(() => "");
+          const resp = await fetch(
+            `${apiUrl}/search?q=${encodeURIComponent(q)}&mode=semantic&limit=${PAGE_SIZE}&offset=${offset}`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+          if (!resp.ok) return [];
+          const data = await resp.json();
+          return (data.results || []).map((r: any) => ({
+            id: r.id || r.local_id || 0,
+            app_name: r.app_name || "",
+            window_title: r.window_title || "",
+            content: r.content || "",
+            captured_at: r.captured_at || "",
+          }));
+        })(),
+      ]);
+
+      const local = localResults.status === "fulfilled" ? localResults.value : [];
+      const semantic = semanticResp.status === "fulfilled" ? semanticResp.value : [];
+
+      // Merge: local first, then semantic results not already present
+      const seenIds = new Set(local.map((c: Capture) => c.id));
+      const merged = [...local, ...semantic.filter((c: Capture) => !seenIds.has(c.id))];
+
+      if (append) {
+        setCaptures((prev) => [...prev, ...merged]);
+      } else {
+        setCaptures(merged);
+      }
+      setHasMore(merged.length >= PAGE_SIZE);
+    } catch (e) {
+      console.error("Hybrid search failed:", e);
+    } finally {
+      setSearchLoading(false);
+    }
+  }, [apiUrl, captures.length]);
 
   const loadRecent = useCallback(async (append = false) => {
     setSearchLoading(true);
@@ -303,23 +391,30 @@ function App() {
     }
   }, [captures.length]);
 
+  // Dispatch search based on mode
+  const dispatchSearch = useCallback((q: string, append = false) => {
+    if (searchMode === "semantic") return searchSemantic(q, append);
+    if (searchMode === "hybrid") return searchHybrid(q, append);
+    return search(q, append);
+  }, [searchMode, search, searchSemantic, searchHybrid]);
+
   const handleLoadMore = useCallback(() => {
     if (query.trim()) {
-      search(query, true);
+      dispatchSearch(query, true);
     } else {
       loadRecent(true);
     }
-  }, [query, search, loadRecent]);
+  }, [query, dispatchSearch, loadRecent]);
 
   useEffect(() => {
     if (page !== "search") return;
     if (query.trim()) {
-      const timer = setTimeout(() => search(query), 200);
+      const timer = setTimeout(() => dispatchSearch(query), 200);
       return () => clearTimeout(timer);
     } else {
       loadRecent();
     }
-  }, [query, search, loadRecent, page]);
+  }, [query, dispatchSearch, loadRecent, page, searchMode]);
 
   // Poll status
   useEffect(() => {
@@ -431,7 +526,14 @@ function App() {
 
         {page === "search" && !selectedCapture && (
           <>
-            <SearchBar query={query} onQueryChange={setQuery} inputRef={searchInputRef} />
+            <SearchBar
+              query={query}
+              onQueryChange={setQuery}
+              inputRef={searchInputRef}
+              searchMode={searchMode}
+              onSearchModeChange={setSearchMode}
+              semanticAvailable={semanticAvailable}
+            />
             <CaptureList
               captures={captures}
               query={query}

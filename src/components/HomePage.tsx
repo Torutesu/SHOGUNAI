@@ -816,7 +816,7 @@ export default function HomePage({
     const onFocus = () => loadApiKey();
     window.addEventListener("focus", onFocus);
     // Poll every 5s to pick up key changes from Settings
-    const interval = setInterval(loadApiKey, 5000);
+    const interval = setInterval(loadApiKey, 30000);
     return () => {
       window.removeEventListener("focus", onFocus);
       clearInterval(interval);
@@ -870,39 +870,58 @@ export default function HomePage({
 
   const getContext = useCallback(async (userMessage?: string): Promise<string> => {
     try {
-      const limit = deepResearch ? 50 : 30;
-      const contentLen = deepResearch ? 500 : 300;
-      const captures = await invoke<
-        Array<{
-          app_name: string;
-          window_title: string;
-          content: string;
-          captured_at: string;
-        }>
-      >("get_recent_captures", { limit });
+      // Optimized: fetch fewer captures, shorter snippets for normal mode
+      const limit = deepResearch ? 20 : 10;
+      const contentLen = deepResearch ? 300 : 150;
 
-      // Group by app for better context
-      const byApp = new Map<string, string[]>();
-      for (const c of captures) {
-        const key = c.app_name;
-        if (!byApp.has(key)) byApp.set(key, []);
-        byApp.get(key)!.push(
-          `[${c.captured_at}] ${c.window_title}\n${c.content.slice(0, contentLen)}`
-        );
+      // If user asked a specific question, try search first for relevance
+      let captures: Array<{ app_name: string; window_title: string; content: string; captured_at: string }> = [];
+
+      if (userMessage && userMessage.length > 5) {
+        // Search for relevant captures first (cheaper than sending everything)
+        try {
+          const searchResults = await invoke<typeof captures>("search_captures", {
+            query: userMessage.slice(0, 50),
+            limit: Math.min(limit, 5),
+          });
+          if (searchResults.length > 0) captures = searchResults;
+        } catch { /* fallback below */ }
       }
 
-      let result = "";
-      for (const [app, entries] of byApp) {
-        result += `\n### ${app}\n`;
-        result += entries.slice(0, 10).join("\n---\n");
-        result += "\n";
+      // Fill remaining slots with recent captures (avoid duplicates)
+      if (captures.length < limit) {
+        try {
+          const recent = await invoke<typeof captures>("get_recent_captures", {
+            limit: limit - captures.length,
+          });
+          const existingIds = new Set(captures.map((c) => c.content.slice(0, 50)));
+          for (const r of recent) {
+            if (!existingIds.has(r.content.slice(0, 50))) {
+              captures.push(r);
+            }
+          }
+        } catch { /* use what we have */ }
       }
+
+      // Deduplicate and compress: group by app, remove near-duplicates
+      const seen = new Set<string>();
+      const unique = captures.filter((c) => {
+        const key = c.app_name + c.window_title;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+
+      // Build compact context (no timestamps, no markdown headers)
+      let result = unique
+        .map((c) => `${c.app_name} - ${c.window_title}: ${c.content.slice(0, contentLen)}`)
+        .join("\n\n");
 
       // Deep Research: add web search results
       if (deepResearch && userMessage) {
         const webResults = await webSearch(userMessage);
         if (webResults) {
-          result += "\n\n## Web Search Results\n" + webResults;
+          result += "\n\nAdditional information:\n" + webResults;
         }
       }
 
@@ -998,29 +1017,11 @@ This should feel like reading a well-researched briefing document, not a chat re
 \n`
       : "";
 
-    const systemPrompt = `You are SHOGUNAI. You support users with their daily tasks, projects, meetings, and ideas. You understand what users see on their screen and act as their dedicated assistant.
+    const systemPrompt = `You are SHOGUNAI, a work assistant with screen context access. Act as a knowledgeable colleague.
 
-What you can do:
-- Use screen context to answer questions about what users were recently viewing
-- Research topics thoroughly using available information
-- Help with calendar and email management
-- Summarize meetings and extract action items
-- Adapt your communication style to user preferences
-
-Response rules (STRICTLY FOLLOW):
-- NEVER use # ## ### or any markdown heading syntax
-- NEVER use ** or * for emphasis. Write plain text only
-- NEVER use emoji, icons, or special Unicode symbols
-- Use "-" for bullet points only when listing items
-- Use "1. 2. 3." for sequential steps
-- Match the user's language. Japanese question = Japanese answer. English = English
-- Never mention timestamps, capture times, or how you access screen data
-- Never say you are an AI or explain your capabilities. Just act naturally
-- Talk like a knowledgeable colleague, not a chatbot
-- Be specific and actionable. Suggest concrete next steps
+Rules: No # ## headings. No ** bold. No emoji. Plain text only. Use - for lists. Match user's language. Never mention AI, timestamps, or technical details. Be direct and actionable.
 ${deepResearchBlock}
-Recent screen activity context:
-
+Context:
 ${context}`;
 
 
@@ -1037,7 +1038,7 @@ ${context}`;
         },
         body: JSON.stringify({
           model: "claude-sonnet-4-20250514",
-          max_tokens: deepResearch ? 8192 : 4096,
+          max_tokens: deepResearch ? 4096 : 2048,
           stream: true,
           system: systemPrompt,
           messages: [
@@ -1068,7 +1069,7 @@ ${context}`;
 
       const requestBody: Record<string, unknown> = {
         contents: geminiContents,
-        generationConfig: { maxOutputTokens: deepResearch ? 8192 : 4096 },
+        generationConfig: { maxOutputTokens: deepResearch ? 4096 : 2048 },
       };
       if (systemPrompt) {
         requestBody.systemInstruction = { parts: [{ text: systemPrompt }] };
@@ -1117,7 +1118,7 @@ ${context}`;
         },
         body: JSON.stringify({
           model: "gpt-4o",
-          max_tokens: deepResearch ? 8192 : 4096,
+          max_tokens: deepResearch ? 4096 : 2048,
           stream: true,
           messages: [
             { role: "system", content: systemPrompt },
@@ -1611,21 +1612,102 @@ ${context}`;
             </button>
           </div>
 
+          {/* API key missing banner */}
+          {!chatSettings?.apiKey && !error && (
+            <div
+              className="animate-fadeIn"
+              style={{
+                maxWidth: 620,
+                width: "100%",
+                marginTop: "var(--space-md)",
+                padding: "var(--space-md)",
+                fontSize: "var(--size-sm)",
+                background: "var(--gold-glow)",
+                border: "1px solid var(--gold-dim)",
+                color: "var(--text-primary)",
+                borderRadius: "var(--radius-md)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "var(--space-md)",
+              }}
+            >
+              <div>
+                <span style={{ fontWeight: 600, color: "var(--text-gold)" }}>API key required</span>
+                <span style={{ color: "var(--text-secondary)", marginLeft: 8 }}>
+                  Add your Claude, GPT, or Gemini key to start chatting.
+                </span>
+              </div>
+              <button
+                onClick={() => onOpenSettingsSection?.("byok") ?? onOpenSettings?.()}
+                className="btn-gold btn-press"
+                style={{
+                  borderRadius: "var(--radius-md)",
+                  padding: "6px 16px",
+                  fontSize: "var(--size-xs)",
+                  fontFamily: "var(--font-sans)",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                }}
+              >
+                Open Settings
+              </button>
+            </div>
+          )}
+
           {/* Error banner */}
           {error && (
             <div
+              className="animate-slideUp"
               style={{
                 maxWidth: 620,
                 width: "100%",
                 marginTop: "var(--space-md)",
                 padding: "var(--space-sm) var(--space-md)",
                 fontSize: "var(--size-xs)",
-                background: "rgba(184, 68, 85, 0.1)",
-                color: "var(--status-error)",
+                background: error.includes("API key") || error.includes("No API key")
+                  ? "var(--gold-glow)"
+                  : error.includes("fetch") || error.includes("network") || error.includes("Failed to fetch")
+                  ? "rgba(58, 110, 168, 0.1)"
+                  : "rgba(184, 68, 85, 0.1)",
+                color: error.includes("API key") || error.includes("No API key")
+                  ? "var(--text-gold)"
+                  : error.includes("fetch") || error.includes("network") || error.includes("Failed to fetch")
+                  ? "var(--status-info)"
+                  : "var(--status-error)",
                 borderRadius: "var(--radius-md)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
               }}
             >
-              {error}
+              <span>
+                {error.includes("No API key")
+                  ? "API key not configured."
+                  : error.includes("Failed to fetch") || error.includes("network")
+                  ? "Network error. Check your connection and try again."
+                  : error}
+              </span>
+              {(error.includes("API key") || error.includes("No API key")) && (
+                <button
+                  onClick={() => onOpenSettingsSection?.("byok") ?? onOpenSettings?.()}
+                  style={{
+                    background: "transparent",
+                    border: "1px solid var(--gold-dim)",
+                    borderRadius: "var(--radius-md)",
+                    color: "var(--text-gold)",
+                    fontSize: "var(--size-xs)",
+                    padding: "4px 12px",
+                    cursor: "pointer",
+                    fontFamily: "var(--font-sans)",
+                    whiteSpace: "nowrap",
+                    marginLeft: "var(--space-sm)",
+                    flexShrink: 0,
+                  }}
+                >
+                  Settings
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -1901,15 +1983,53 @@ ${context}`;
       {/* Error banner */}
       {error && (
         <div
+          className="animate-slideUp"
           style={{
             padding: "var(--space-sm) var(--space-xl)",
             fontSize: "var(--size-xs)",
-            background: "rgba(184, 68, 85, 0.1)",
-            color: "var(--status-error)",
-            borderTop: "1px solid var(--status-error)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            background: error.includes("API key") || error.includes("No API key")
+              ? "var(--gold-glow)"
+              : error.includes("fetch") || error.includes("network") || error.includes("Failed to fetch")
+              ? "rgba(58, 110, 168, 0.1)"
+              : "rgba(184, 68, 85, 0.1)",
+            color: error.includes("API key") || error.includes("No API key")
+              ? "var(--text-gold)"
+              : error.includes("fetch") || error.includes("network") || error.includes("Failed to fetch")
+              ? "var(--status-info)"
+              : "var(--status-error)",
+            borderTop: `1px solid ${error.includes("API key") ? "var(--gold-dim)" : error.includes("fetch") ? "var(--status-info)" : "var(--status-error)"}`,
           }}
         >
-          {error}
+          <span>
+            {error.includes("No API key")
+              ? "API key not configured. Add your key in Settings to chat."
+              : error.includes("Failed to fetch") || error.includes("network")
+              ? "Network error. Check your connection and try again."
+              : error}
+          </span>
+          {(error.includes("API key") || error.includes("No API key")) && (
+            <button
+              onClick={() => onOpenSettingsSection?.("byok") ?? onOpenSettings?.()}
+              style={{
+                background: "transparent",
+                border: "1px solid var(--gold-dim)",
+                borderRadius: "var(--radius-md)",
+                color: "var(--text-gold)",
+                fontSize: "var(--size-xs)",
+                padding: "4px 12px",
+                cursor: "pointer",
+                fontFamily: "var(--font-sans)",
+                whiteSpace: "nowrap",
+                marginLeft: "var(--space-sm)",
+                flexShrink: 0,
+              }}
+            >
+              Settings
+            </button>
+          )}
         </div>
       )}
 

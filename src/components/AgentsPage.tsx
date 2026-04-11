@@ -208,16 +208,98 @@ function AgentsPage({ onBack }: { onBack: () => void }) {
     }
   };
 
-  const togglePreset = (presetId: string) => {
+  // Map preset IDs to their default configurations
+  const PRESET_CONFIGS: Record<string, { name: string; description: string; instructions: string; schedule: string; tools: string[] }> = {
+    "meeting-closer": {
+      name: "Meeting Closer",
+      description: "Summarizes meetings and extracts action items",
+      instructions: "After a meeting ends, generate a concise summary with key decisions, action items with owners, and draft a follow-up email. Use the meeting transcript and any related screen context.",
+      schedule: "",
+      tools: ["gmail", "calendar"],
+    },
+    "email-drafter": {
+      name: "Email Drafter",
+      description: "Drafts replies to important emails",
+      instructions: "Monitor for emails that need replies. Draft professional, context-aware responses based on the user's writing style and screen activity. Present drafts for approval before sending.",
+      schedule: "0 */2 * * *",
+      tools: ["gmail"],
+    },
+    "daily-briefer": {
+      name: "Daily Briefer",
+      description: "Generates morning briefings from your activity",
+      instructions: "Every morning, compile a briefing from yesterday's screen activity, today's calendar events, and unread priority emails. Highlight action items and deadlines.",
+      schedule: "0 7 * * *",
+      tools: ["gmail", "calendar"],
+    },
+    "task-extractor": {
+      name: "Task Extractor",
+      description: "Extracts tasks from conversations and meetings",
+      instructions: "Continuously monitor screen activity for actionable tasks mentioned in conversations, meetings, and documents. Extract tasks with context, deadline hints, and suggested priority.",
+      schedule: "*/30 * * * *",
+      tools: [],
+    },
+  };
+
+  const togglePreset = async (presetId: string) => {
+    if (presetId === "pipe-builder") return; // Pro-only, skip
+
+    const isCurrentlyOn = enabledPresets.has(presetId);
+
+    // Optimistic UI update
     setEnabledPresets((prev) => {
       const next = new Set(prev);
-      if (next.has(presetId)) {
-        next.delete(presetId);
-      } else {
-        next.add(presetId);
-      }
+      if (next.has(presetId)) next.delete(presetId);
+      else next.add(presetId);
       return next;
     });
+
+    try {
+      const apiUrl = getApiUrl();
+      if (!apiUrl) return;
+      const token = await getToken();
+
+      if (isCurrentlyOn) {
+        // Find the agent by matching name and delete it
+        const presetAgent = agents.find(
+          (a) => a.name === PRESET_CONFIGS[presetId]?.name
+        );
+        if (presetAgent) {
+          await fetch(`${apiUrl}/agents/${presetAgent.id}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+        }
+      } else {
+        // Create the preset agent
+        const config = PRESET_CONFIGS[presetId];
+        if (config) {
+          await fetch(`${apiUrl}/agents`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              name: config.name,
+              description: config.description,
+              instructions: config.instructions,
+              schedule: config.schedule || null,
+              tools: config.tools,
+            }),
+          });
+        }
+      }
+      loadAgents();
+    } catch (e) {
+      // Revert optimistic update on failure
+      setEnabledPresets((prev) => {
+        const next = new Set(prev);
+        if (isCurrentlyOn) next.add(presetId);
+        else next.delete(presetId);
+        return next;
+      });
+      setError(e instanceof Error ? e.message : "Toggle failed");
+    }
   };
 
   // Running agents (from API)
