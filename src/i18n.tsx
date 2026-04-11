@@ -318,6 +318,15 @@ const translations = {
   "meetings.send": { en: "Send", ja: "送信" },
   "meetings.new_note": { en: "+ New Note", ja: "+ 新しいノート" },
   "meetings.dismiss": { en: "Dismiss", ja: "閉じる" },
+  "meetings.new_meeting": { en: "New Meeting", ja: "新しい会議" },
+  "meetings.note_tab": { en: "Note", ja: "ノート" },
+  "meetings.summary_tab": { en: "Summary", ja: "要約" },
+  "meetings.transcript_tab": { en: "Transcript", ja: "文字起こし" },
+  "meetings.write_placeholder": { en: "Write, '/' for commands", ja: "入力、'/' でコマンド" },
+  "meetings.start_talking": { en: "Start talking", ja: "話し始めてください" },
+  "meetings.start_talking_desc": { en: "Say anything about your day or a recent project", ja: "今日のことや最近のプロジェクトについて何でも話してください" },
+  "meetings.stop_short": { en: "Stop", ja: "停止" },
+  "meetings.no_notes_yet": { en: "No meeting notes yet", ja: "議事録はまだありません" },
 
   // ── Agents (V2 keys) ──
   "agents.new_agent": { en: "+ New Agent", ja: "+ 新規エージェント" },

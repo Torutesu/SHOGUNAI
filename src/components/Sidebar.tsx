@@ -21,23 +21,24 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
   const { t } = useI18n();
   const [recents, setRecents] = useState<RecentItem[]>([]);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [showContextPanel, setShowContextPanel] = useState(false);
+  const [pauseSubmenu, setPauseSubmenu] = useState(false);
+  const [deleteSubmenu, setDeleteSubmenu] = useState(false);
 
   useEffect(() => {
     invoke<Array<{ id: number; app_name: string; window_title: string; content: string }>>(
       "get_recent_captures",
-      { limit: 5 },
+      { limit: 20 },
     )
       .then((captures) => {
-        // Deduplicate by window_title and show meaningful names
+        // Extract unique app_name values (first 5)
         const seen = new Set<string>();
         const items: RecentItem[] = [];
         for (const c of captures) {
-          const label = c.window_title
-            ? `${c.app_name} — ${c.window_title.slice(0, 24)}`
-            : c.app_name;
-          if (!seen.has(label)) {
-            seen.add(label);
-            items.push({ id: String(c.id), title: label });
+          const name = c.app_name;
+          if (name && !seen.has(name)) {
+            seen.add(name);
+            items.push({ id: String(c.id), title: name });
           }
           if (items.length >= 5) break;
         }
@@ -97,12 +98,13 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
           {recents.map((item) => (
             <button
               key={item.id}
-              className="w-full text-left truncate flex items-center"
+              className="w-full text-left truncate flex items-center gap-2"
               style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", height: 28, padding: "0 var(--space-sm)", borderRadius: "var(--radius-md)", transition: "background var(--transition-fast)" }}
               onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
               onClick={() => onNavigate("search")}
             >
+              <span style={{ width: 6, height: 6, borderRadius: "var(--radius-full)", background: "var(--text-disabled)", flexShrink: 0 }} />
               {item.title}
             </button>
           ))}
@@ -117,12 +119,18 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
       {/* Bottom */}
       <div className="mt-auto space-y-2">
         {/* Memory badge */}
-        <div className="flex items-center gap-2" style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "var(--space-sm)" }}>
+        <button
+          className="flex items-center gap-2 w-full text-left"
+          style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "var(--space-sm)", cursor: "pointer", transition: "background var(--transition-fast)" }}
+          onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+          onMouseLeave={(e) => (e.currentTarget.style.background = "var(--bg-surface)")}
+          onClick={() => setShowContextPanel((v) => !v)}
+        >
           <span style={{ width: 8, height: 8, borderRadius: "var(--radius-full)", background: isCapturing ? "var(--status-active)" : "var(--text-disabled)", flexShrink: 0 }} className={isCapturing ? "animate-pulse" : ""} />
           <span style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>
             {isCapturing ? t("sidebar.memory_active") : t("sidebar.memory_paused")}
           </span>
-        </div>
+        </button>
 
         {/* Account */}
         <div style={{ borderTop: "1px solid var(--border)", paddingTop: "var(--space-sm)" }}>
@@ -144,6 +152,125 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut }: Sid
           </button>
         </div>
       </div>
+
+      {/* Context Awareness panel */}
+      {showContextPanel && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => { setShowContextPanel(false); setPauseSubmenu(false); setDeleteSubmenu(false); }} />
+          <div className="absolute z-50 animate-scaleIn" style={{ bottom: 56, left: "var(--space-sm)", right: "var(--space-sm)", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "var(--space-md)" }}>
+            {/* Title + description */}
+            <div style={{ marginBottom: "var(--space-sm)" }}>
+              <p style={{ fontSize: "var(--size-sm)", fontWeight: 600, color: "var(--text-primary)", marginBottom: 4 }}>Context Awareness</p>
+              <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", lineHeight: 1.4 }}>
+                SHOGUN remembers your work across apps, no integrations needed.{" "}
+                <a href="https://syogun.com/help/context" target="_blank" rel="noopener noreferrer" style={{ color: "var(--text-gold)", textDecoration: "underline" }}>Learn more ↗</a>
+              </p>
+            </div>
+
+            <div className="h-px" style={{ background: "var(--border)", margin: "var(--space-sm) 0" }} />
+
+            {/* Pause Context Awareness */}
+            <div>
+              <button
+                className="flex items-center justify-between w-full text-left"
+                style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)", padding: "var(--space-xs) 0", transition: "opacity var(--transition-fast)" }}
+                onClick={() => { setPauseSubmenu((v) => !v); setDeleteSubmenu(false); }}
+              >
+                <span>{t("settings.pause_context")}</span>
+                <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", transform: pauseSubmenu ? "rotate(90deg)" : "none", transition: "transform var(--transition-fast)" }}>›</span>
+              </button>
+              {pauseSubmenu && (
+                <div style={{ paddingLeft: "var(--space-sm)", paddingTop: 4 }} className="space-y-px">
+                  {["5 minutes", "15 minutes", "30 minutes", "An hour", "Until next launch"].map((opt) => (
+                    <button
+                      key={opt}
+                      className="w-full text-left"
+                      style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", padding: "4px var(--space-xs)", borderRadius: "var(--radius-md)", transition: "background var(--transition-fast)" }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                      onClick={() => { invoke("toggle_capture").catch(() => {}); setShowContextPanel(false); setPauseSubmenu(false); }}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Delete Data */}
+            <div>
+              <button
+                className="flex items-center justify-between w-full text-left"
+                style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)", padding: "var(--space-xs) 0", transition: "opacity var(--transition-fast)" }}
+                onClick={() => { setDeleteSubmenu((v) => !v); setPauseSubmenu(false); }}
+              >
+                <span>{t("settings.delete_data")}</span>
+                <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", transform: deleteSubmenu ? "rotate(90deg)" : "none", transition: "transform var(--transition-fast)" }}>›</span>
+              </button>
+              {deleteSubmenu && (
+                <div style={{ paddingLeft: "var(--space-sm)", paddingTop: 4 }} className="space-y-px">
+                  {["Last 5 minutes", "Last 15 minutes", "Custom..."].map((opt) => (
+                    <button
+                      key={opt}
+                      className="w-full text-left"
+                      style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", padding: "4px var(--space-xs)", borderRadius: "var(--radius-md)", transition: "background var(--transition-fast)" }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                      onClick={() => { setShowContextPanel(false); setDeleteSubmenu(false); }}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="h-px" style={{ background: "var(--border)", margin: "var(--space-sm) 0" }} />
+
+            {/* Exclude apps */}
+            <div className="flex items-center justify-between" style={{ padding: "var(--space-xs) 0" }}>
+              <span style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", flex: 1 }}>
+                {t("settings.exclude_apps")} SHOGUN can access context from
+              </span>
+              <button
+                style={{ fontSize: "var(--size-xs)", color: "var(--text-primary)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "2px 8px", marginLeft: 8, flexShrink: 0, transition: "background var(--transition-fast)" }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                onClick={() => { setShowContextPanel(false); onNavigate("settings"); }}
+              >
+                {t("settings.manage")}
+              </button>
+            </div>
+
+            <div className="h-px" style={{ background: "var(--border)", margin: "var(--space-sm) 0" }} />
+
+            {/* Context enabled toggle */}
+            <div className="flex items-center justify-between" style={{ padding: "var(--space-xs) 0" }}>
+              <div className="flex items-center gap-2">
+                <span style={{ width: 8, height: 8, borderRadius: "var(--radius-full)", background: isCapturing ? "var(--status-active)" : "var(--text-disabled)", flexShrink: 0 }} />
+                <span style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)" }}>
+                  {isCapturing ? "Context enabled" : "Context paused"}
+                </span>
+              </div>
+              <button
+                onClick={() => { invoke("toggle_capture").catch(() => {}); }}
+                style={{
+                  width: 36, height: 20, borderRadius: 10, padding: 2,
+                  background: isCapturing ? "var(--status-active)" : "var(--text-disabled)",
+                  border: "none", cursor: "pointer", position: "relative", transition: "background var(--transition-fast)",
+                }}
+              >
+                <span style={{
+                  display: "block", width: 16, height: 16, borderRadius: "var(--radius-full)",
+                  background: "#fff",
+                  transform: isCapturing ? "translateX(16px)" : "translateX(0)",
+                  transition: "transform var(--transition-fast)",
+                }} />
+              </button>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Account menu */}
       {showAccountMenu && (
