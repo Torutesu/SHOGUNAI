@@ -493,6 +493,10 @@ export default function HomePage({
       return false;
     }
   });
+  const [isStarred, setIsStarred] = useState(false);
+  const [showActionsMenu, setShowActionsMenu] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [shareMode, setShareMode] = useState<"private" | "public">("private");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -812,6 +816,11 @@ ${context}`;
     navigator.clipboard.writeText(content).catch(() => {});
   };
 
+  const exportAsMarkdown = () => {
+    const md = messages.map((m) => m.role === "user" ? `**You:** ${m.content}` : `**SHOGUN:** ${m.content}`).join("\n\n---\n\n");
+    navigator.clipboard.writeText(md).catch(() => {});
+  };
+
   const hasMessages = messages.length > 0 || loading;
 
   // Hidden file input for attach
@@ -1070,50 +1079,122 @@ ${context}`;
         >
           {threadTitle}
         </span>
+        {/* Right: 3 action buttons — Actions, Star, Share */}
         <div
           style={{
             position: "absolute",
             right: "var(--space-md)",
             display: "flex",
-            gap: "var(--space-sm)",
+            gap: 4,
             alignItems: "center",
           }}
         >
+          {/* Actions (opens ⌘K-style modal) */}
           <button
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "var(--text-secondary)",
-              cursor: "pointer",
-              padding: 4,
-              display: "flex",
-              alignItems: "center",
-            }}
-            title="Bookmark"
+            onClick={() => setShowActionsMenu((v) => !v)}
+            style={{ background: "transparent", border: "none", color: "var(--text-secondary)", cursor: "pointer", padding: 6, display: "flex", alignItems: "center", borderRadius: "var(--radius-sm)", transition: "background var(--transition-fast)" }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            title="Actions ⌘K"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+              <rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" />
             </svg>
           </button>
+          {/* Star / Favorite */}
           <button
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "var(--text-secondary)",
-              cursor: "pointer",
-              padding: 4,
-              display: "flex",
-              alignItems: "center",
-            }}
-            title="More"
+            onClick={() => setIsStarred((v) => !v)}
+            style={{ background: "transparent", border: "none", color: isStarred ? "var(--gold)" : "var(--text-secondary)", cursor: "pointer", padding: 6, display: "flex", alignItems: "center", borderRadius: "var(--radius-sm)", transition: "all var(--transition-fast)" }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            title={isStarred ? "Unstar chat" : "Star chat"}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill={isStarred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+          </button>
+          {/* Share */}
+          <button
+            onClick={() => setShowShareModal(true)}
+            style={{ background: "transparent", border: "none", color: "var(--text-secondary)", cursor: "pointer", padding: 6, display: "flex", alignItems: "center", borderRadius: "var(--radius-sm)", transition: "background var(--transition-fast)" }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            title="Share chat"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="1" />
-              <circle cx="19" cy="12" r="1" />
-              <circle cx="5" cy="12" r="1" />
+              <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
             </svg>
           </button>
         </div>
+
+        {/* Actions dropdown menu */}
+        {showActionsMenu && (
+          <>
+            <div style={{ position: "fixed", inset: 0, zIndex: 98 }} onClick={() => setShowActionsMenu(false)} />
+            <div style={{
+              position: "absolute", right: "var(--space-md)", top: 44, zIndex: 99,
+              width: 240, background: "var(--bg-surface)", border: "1px solid var(--border)",
+              borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "4px 0",
+            }}>
+              <ActionsMenuItem icon="⭐" label={isStarred ? "Unstar chat" : "Star chat"} onClick={() => { setIsStarred((v) => !v); setShowActionsMenu(false); }} />
+              <ActionsMenuItem icon="↗" label="Share Chat" onClick={() => { setShowShareModal(true); setShowActionsMenu(false); }} />
+              <ActionsMenuItem icon="📋" label="Export as Markdown" onClick={() => { exportAsMarkdown(); setShowActionsMenu(false); }} />
+              <div style={{ height: 1, background: "var(--border)", margin: "4px 0" }} />
+              <ActionsMenuItem icon="🗑" label="Delete Chat" danger onClick={() => { onMessagesChange([]); onTitleChange?.("New Chat"); setShowActionsMenu(false); }} />
+            </div>
+          </>
+        )}
+
+        {/* Share modal */}
+        {showShareModal && (
+          <>
+            <div style={{ position: "fixed", inset: 0, zIndex: 98, background: "rgba(0,0,0,0.3)" }} onClick={() => setShowShareModal(false)} />
+            <div style={{
+              position: "absolute", right: "var(--space-md)", top: 44, zIndex: 99,
+              width: 320, background: "var(--bg-surface)", border: "1px solid var(--border)",
+              borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "var(--space-md)",
+            }}>
+              <p style={{ fontSize: "var(--size-sm)", fontWeight: 600, color: "var(--text-primary)", marginBottom: 4 }}>Share chat</p>
+              <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", marginBottom: "var(--space-md)" }}>Only messages up until now will be shared</p>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: "var(--space-md)" }}>
+                <button onClick={() => setShareMode("private")} style={{
+                  display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
+                  background: shareMode === "private" ? "var(--bg-surface-alt)" : "transparent",
+                  border: "1px solid var(--border)", borderRadius: "var(--radius-md)", cursor: "pointer", textAlign: "left",
+                }}>
+                  <span style={{ fontSize: 16 }}>🔒</span>
+                  <div style={{ flex: 1 }}>
+                    <p style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)", margin: 0 }}>Private</p>
+                    <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", margin: 0 }}>Only you have access</p>
+                  </div>
+                  {shareMode === "private" && <span style={{ color: "var(--status-info)", fontSize: 16 }}>✓</span>}
+                </button>
+                <button onClick={() => setShareMode("public")} style={{
+                  display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
+                  background: shareMode === "public" ? "var(--bg-surface-alt)" : "transparent",
+                  border: "1px solid var(--border)", borderRadius: "var(--radius-md)", cursor: "pointer", textAlign: "left",
+                }}>
+                  <span style={{ fontSize: 16 }}>🌐</span>
+                  <div style={{ flex: 1 }}>
+                    <p style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)", margin: 0 }}>Public access</p>
+                    <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", margin: 0 }}>Anyone with the link can view</p>
+                  </div>
+                  {shareMode === "public" && <span style={{ color: "var(--status-info)", fontSize: 16 }}>✓</span>}
+                </button>
+              </div>
+
+              <button onClick={() => { navigator.clipboard.writeText(`https://syogun.com/chat/shared/${Date.now()}`).then(() => { setShowShareModal(false); }); }} style={{
+                width: "100%", padding: "10px 0", fontSize: "var(--size-sm)", fontWeight: 500,
+                background: "var(--bg-surface-alt)", border: "1px solid var(--border)",
+                borderRadius: "var(--radius-md)", color: "var(--text-primary)", cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+              }}>
+                🔗 Create share link
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Messages area */}
@@ -1274,5 +1355,25 @@ ${context}`;
         />
       </div>
     </div>
+  );
+}
+
+function ActionsMenuItem({ icon, label, danger, onClick }: { icon: string; label: string; danger?: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        width: "100%", display: "flex", alignItems: "center", gap: 10,
+        padding: "10px 16px", fontSize: "var(--size-sm)",
+        color: danger ? "var(--status-error)" : "var(--text-primary)",
+        background: "transparent", border: "none", cursor: "pointer",
+        textAlign: "left", transition: "background var(--transition-fast)",
+      }}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
+      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+    >
+      <span style={{ width: 20, textAlign: "center" }}>{icon}</span>
+      {label}
+    </button>
   );
 }
