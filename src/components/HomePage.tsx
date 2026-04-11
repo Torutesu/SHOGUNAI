@@ -595,6 +595,7 @@ export default function HomePage({
 
   // Chat library modal state
   const [chatLibOpen, setChatLibOpen] = useState(false);
+  const [chatLibCat, setChatLibCat] = useState("All");
 
   // Connect modal state
   const [connectModal, setConnectModal] = useState<null | "gmail" | "calendar">(null);
@@ -1273,42 +1274,63 @@ ${context}`;
   // ── Modals ──
   const modals = (
     <>
-      {chatLibOpen && (
-        <ModalBackdrop onClick={() => setChatLibOpen(false)}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: 600, maxHeight: "70vh", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "var(--space-lg) var(--space-lg) var(--space-md)" }}>
-              <span style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)" }}>Chat library</span>
-              <button onClick={() => setChatLibOpen(false)} style={{ background: "none", border: "none", color: "var(--text-disabled)", fontSize: 18, cursor: "pointer" }}>x</button>
+      {chatLibOpen && (() => {
+        const CATS = ["All", "Productivity", "Communication", "Information", "Brainstorming", "Coaching", "Performance", "Life"];
+        const PROMPTS = [
+          { t: "Turn My Goals Into a Plan", c: "Productivity", p: "Help me break down my current goals into actionable weekly plans with specific milestones and deadlines." },
+          { t: "90-Minute Deep Work Focus", c: "Productivity", p: "Help me plan a focused 90-minute deep work session. Based on what I've been working on, what should I prioritize right now?" },
+          { t: "Project Planning Assistance", c: "Productivity", p: "Help me create a detailed project plan for my current work. Include timeline, key milestones, risks, and resource needs." },
+          { t: "Daily + Weekly Priority Planner", c: "Productivity", p: "Look at what I've been working on recently and help me prioritize my tasks for today and this week. What's most urgent and important?" },
+          { t: "Weekly Action Item Checklist", c: "Productivity", p: "Based on my recent meetings, conversations, and work, create a comprehensive checklist of action items I should complete this week." },
+          { t: "Weekly Review + Workflow Analysis", c: "Performance", p: "Help me do a thorough weekly review. Analyze my workflow patterns, what went well, what could be improved, and suggest optimizations." },
+          { t: "Morning Clarity Journal", c: "Life", p: "Guide me through a quick morning reflection. What are my top intentions for today? What am I grateful for? What's one thing I want to accomplish?" },
+          { t: "End of Day Reflection Coach", c: "Coaching", p: "Help me reflect on my day. What did I accomplish? What challenged me? What should I carry over to tomorrow? What can I learn from today?" },
+          { t: "Email Draft Assistant", c: "Communication", p: "Based on my recent conversations and context, help me draft a clear, professional email. I'll tell you who it's for and the key points." },
+          { t: "Meeting Prep Brief", c: "Communication", p: "Prepare me for my upcoming meeting. Summarize the relevant context from my recent work, suggest talking points, and identify key questions to address." },
+          { t: "Research Deep Dive", c: "Information", p: "I want to deeply research a topic. Help me explore it thoroughly with background, current trends, key players, and actionable insights." },
+          { t: "Brainstorm New Ideas", c: "Brainstorming", p: "Let's brainstorm. Based on what I've been working on, help me generate creative ideas and unexpected approaches. Think outside the box." },
+          { t: "Performance Self-Review", c: "Performance", p: "Help me write a self-review of my recent work performance. Reference specific projects and accomplishments from my work context." },
+          { t: "Work-Life Balance Check", c: "Life", p: "Analyze my recent work patterns. Am I maintaining a healthy balance? Where am I spending too much or too little time? Suggest adjustments." },
+        ];
+        const filtered = chatLibCat === "All" ? PROMPTS : PROMPTS.filter((p) => p.c === chatLibCat);
+        return (
+          <ModalBackdrop onClick={() => setChatLibOpen(false)}>
+            <div onClick={(e) => e.stopPropagation()} style={{ width: 600, maxHeight: "70vh", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "var(--space-lg) var(--space-lg) var(--space-md)" }}>
+                <span style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)" }}>Chat library</span>
+                <button onClick={() => setChatLibOpen(false)} style={{ background: "none", border: "none", color: "var(--text-disabled)", fontSize: 18, cursor: "pointer" }}>x</button>
+              </div>
+              <div style={{ padding: "0 var(--space-lg) var(--space-md)", display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {CATS.map((cat) => (
+                  <button key={cat} onClick={() => setChatLibCat(cat)} style={{
+                    padding: "4px 12px", fontSize: "var(--size-xs)", borderRadius: "var(--radius-full)", cursor: "pointer", border: "1px solid var(--border)", fontFamily: "var(--font-sans)",
+                    background: chatLibCat === cat ? "var(--text-primary)" : "transparent",
+                    color: chatLibCat === cat ? "var(--bg-base)" : "var(--text-secondary)",
+                    fontWeight: chatLibCat === cat ? 600 : 400,
+                    transition: "all var(--transition-fast)",
+                  }}>{cat}</button>
+                ))}
+              </div>
+              <div style={{ flex: 1, overflowY: "auto", padding: "0 var(--space-lg) var(--space-lg)" }}>
+                {filtered.map((item) => (
+                  <button key={item.t} onClick={() => { setChatLibOpen(false); sendMessage(item.p); }} style={{
+                    width: "100%", textAlign: "left", padding: "12px 16px", marginBottom: 6,
+                    background: "var(--bg-surface-alt)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)",
+                    color: "var(--text-primary)", fontSize: "var(--size-sm)", cursor: "pointer", fontFamily: "var(--font-sans)",
+                    transition: "border-color var(--transition-fast)",
+                  }}
+                    onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--gold-dim)")}
+                    onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
+                  >{item.t}</button>
+                ))}
+                {filtered.length === 0 && (
+                  <p style={{ textAlign: "center", color: "var(--text-disabled)", fontSize: "var(--size-sm)", padding: "var(--space-xl)" }}>No prompts in this category</p>
+                )}
+              </div>
             </div>
-            <div style={{ padding: "0 var(--space-lg) var(--space-md)", display: "flex", gap: 6, flexWrap: "wrap" }}>
-              {["All", "Productivity", "Communication", "Information", "Brainstorming", "Coaching"].map((c) => (
-                <span key={c} style={{ padding: "4px 12px", fontSize: "var(--size-xs)", borderRadius: "var(--radius-full)", border: "1px solid var(--border)", color: "var(--text-secondary)", cursor: "pointer" }}>{c}</span>
-              ))}
-            </div>
-            <div style={{ flex: 1, overflowY: "auto", padding: "0 var(--space-lg) var(--space-lg)" }}>
-              {[
-                "Turn My Goals Into a Plan",
-                "90-Minute Deep Work Focus",
-                "Project Planning Assistance",
-                "Daily + Weekly Priority Planner",
-                "Weekly Action Item Checklist",
-                "Weekly Review + Workflow Analysis",
-                "Morning Clarity Journal",
-                "End of Day Reflection Coach",
-                "Email Draft Assistant",
-                "Meeting Prep Brief",
-                "Research Deep Dive",
-                "Brainstorm New Ideas",
-              ].map((title) => (
-                <button key={title} onClick={() => { setChatLibOpen(false); setInputValue(title); }} style={{ width: "100%", textAlign: "left", padding: "12px 16px", marginBottom: 6, background: "var(--bg-surface-alt)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: "var(--size-sm)", cursor: "pointer", fontFamily: "var(--font-sans)" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--gold-dim)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
-                >{title}</button>
-              ))}
-            </div>
-          </div>
-        </ModalBackdrop>
-      )}
+          </ModalBackdrop>
+        );
+      })()}
       {/* Image Generation Modal */}
       {showImageModal && (
         <ModalBackdrop onClick={() => { setShowImageModal(false); setImagePrompt(""); setGeneratedImageUrl(null); }}>
