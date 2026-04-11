@@ -929,7 +929,8 @@ export default function HomePage({
 
     try {
       const context = await getContext(text);
-      const response = await callLLMStreaming(text, context, messages);
+      const rawResponse = await callLLMStreaming(text, context, messages);
+      const response = cleanResponse(rawResponse);
       const finalMessages = [
         ...newMessages,
         { role: "assistant" as const, content: response },
@@ -938,12 +939,22 @@ export default function HomePage({
       setStreamingContent("");
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setError(msg);
-      const finalMessages = [
-        ...newMessages,
-        { role: "assistant" as const, content: `Error: ${msg}` },
-      ];
-      onMessagesChange(finalMessages);
+      // Don't show abort errors (user pressed stop)
+      if (msg.includes("abort") || msg.includes("Abort")) {
+        // Keep partial streaming content if any
+        if (streamingContent) {
+          const finalMessages = [
+            ...newMessages,
+            { role: "assistant" as const, content: streamingContent },
+          ];
+          onMessagesChange(finalMessages);
+          setStreamingContent("");
+        }
+      } else {
+        // Show error subtly in the error bar, not as a message
+        setError(msg);
+        console.error("[SHOGUN] LLM error:", msg);
+      }
     } finally {
       setLoading(false);
       abortRef.current = null;
@@ -962,27 +973,40 @@ export default function HomePage({
     }
 
     const deepResearchBlock = deepResearch
-      ? `\nYou are in Deep Research mode. Provide a thorough, well-structured analysis.
-- Use all available context from their screen activity and any web search results.
-- Structure with clear headers and sections.
-- Cover background, analysis, implications, and recommended actions.
-- Be comprehensive but stay focused on what matters.
-- If web search results are available, integrate them naturally without saying "according to web search".
+      ? `\n[Deep Research Mode]
+This is a thorough research request. Your response should be significantly longer and more detailed than a normal answer.
+
+What makes this different from a normal response:
+- Write 800-2000 words minimum. Cover the topic exhaustively.
+- Include background context, current state, and future implications.
+- If web search results are provided below, weave that information into your analysis naturally.
+- Break your response into clear sections using plain text section titles (no # symbols).
+- Provide specific data points, comparisons, and analysis.
+- End with actionable recommendations numbered 1, 2, 3.
+- Cross-reference what you know from the user's screen activity with any external information.
+
+This should feel like reading a well-researched briefing document, not a chat reply.
 \n`
       : "";
 
-    const systemPrompt = `You are SHOGUN, a personal work assistant. You have access to what the user has been seeing on their screen (their "Work Memory").
+    const systemPrompt = `You are SHOGUN, a personal work assistant. You have access to what the user has been seeing on their screen.
 
-Rules:
-- Never use emoji or special symbols in your responses. Write in clean, professional prose.
-- Never mention timestamps, capture times, or "I saw this at X time". Just use the information naturally.
-- Match the user's language. If they write in Japanese, respond entirely in Japanese. If English, respond in English.
-- Be direct and actionable. Give specific answers, not vague summaries.
-- Reference what you know from their screen naturally, as if you were a colleague who sits next to them. Say "the project you're working on in Notion" not "based on captured data from Notion at 14:32".
-- When you reference their work, be natural: "Your Slack discussion about pricing" not "In your Work Memory entry from Slack..."
-- Structure long answers with headers and bullet points, but keep short answers short.
+Strict formatting rules:
+- NEVER use #, ##, ###, or any Markdown heading syntax.
+- NEVER use ** for bold. Just write plain text.
+- NEVER use emoji, icons, or special Unicode symbols like arrows or rockets.
+- Use plain bullet points with "-" only when listing items.
+- Use numbered lists (1. 2. 3.) for sequential steps.
+- For emphasis, just write clearly without formatting marks.
+- Keep paragraphs short and readable.
+
+Response rules:
+- Never mention timestamps, capture times, or technical details about how you access information.
+- Match the user's language automatically.
+- Be direct. Give specific answers based on what you know about their work.
+- Reference their work naturally, like a colleague: "the project you're working on" not "based on captured data".
+- Never explain that you are an AI or mention "Work Memory". Just use the information.
 - Suggest concrete next steps when appropriate.
-- Never explain that you are an AI or how Work Memory works. Just use the information.
 ${deepResearchBlock}
 Context from their recent screen activity:
 
@@ -1194,6 +1218,17 @@ ${context}`;
     } catch {
       // ignore
     }
+  };
+
+  // Clean markdown/emoji artifacts from AI responses
+  const cleanResponse = (text: string): string => {
+    return text
+      .replace(/^#{1,6}\s*/gm, "")       // Remove # ## ### headers
+      .replace(/\*\*(.*?)\*\*/g, "$1")    // Remove **bold** markers
+      .replace(/\*(.*?)\*/g, "$1")        // Remove *italic* markers
+      .replace(/`{3}[\s\S]*?`{3}/g, (m) => m) // Keep code blocks as-is
+      .replace(/[🚀🔗🎯📊💡⚡🔍🏗️📌🔑💰🎉✅❌⚠️📝🔒🌐🎨🔧]/g, "") // Remove common emoji
+      .trim();
   };
 
   const handleCopyMessage = (content: string) => {
