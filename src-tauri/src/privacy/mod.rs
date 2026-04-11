@@ -28,7 +28,7 @@ static CREDIT_CARD_RE: LazyLock<Regex> = LazyLock::new(|| {
 
 // SSN: with or without dashes
 static SSN_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b(?:\d{3}-\d{2}-\d{4}|\d{9}(?!\d))\b").unwrap()
+    Regex::new(r"\b(?:\d{3}-\d{2}-\d{4}|\b\d{9}\b)").unwrap()
 });
 
 static MY_NUMBER_RE: LazyLock<Regex> = LazyLock::new(|| {
