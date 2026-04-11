@@ -53,6 +53,7 @@ function App() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsInitialSection, setSettingsInitialSection] = useState<string | undefined>();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const PAGE_SIZE = 50;
 
@@ -409,6 +410,11 @@ function App() {
             onMessagesChange={handleMessagesChange}
             threadTitle={activeThread.title}
             onTitleChange={handleTitleChange}
+            onOpenSettings={() => setShowSettings(true)}
+            onOpenSettingsSection={(section) => {
+              setSettingsInitialSection(section);
+              setShowSettings(true);
+            }}
           />
         )}
 
@@ -454,9 +460,10 @@ function App() {
       {/* Settings modal overlay */}
       {showSettings && (
         <SettingsPage
-          onClose={() => setShowSettings(false)}
+          onClose={() => { setShowSettings(false); setSettingsInitialSection(undefined); }}
           email={authState.email}
           onSignOut={handleSignOut}
+          initialSection={settingsInitialSection}
         />
       )}
 

@@ -105,13 +105,15 @@ function SettingsPage({
   onClose,
   email,
   onSignOut,
+  initialSection,
 }: {
   onClose: () => void;
   email?: string | null;
   onSignOut?: () => void;
+  initialSection?: string;
 }) {
   const { t, locale, setLocale } = useI18n();
-  const [activeSection, setActiveSection] = useState<SectionId>("general");
+  const [activeSection, setActiveSection] = useState<SectionId>((initialSection as SectionId) || "general");
   const [settings, setSettings] = useState<Settings | null>(null);
   const [newApp, setNewApp] = useState("");
   const [connectedServices, setConnectedServices] = useState<Record<string, boolean>>({});
