@@ -707,8 +707,11 @@ function SettingsPage({
                   const val = e.target.value.trim();
                   if (val) {
                     invoke("set_api_key", { provider: provider.id, key: val }).catch(console.error);
+                    // Also save to localStorage as fallback for HomePage
+                    try { localStorage.setItem(`shogun_apikey_${provider.id}`, val); } catch {}
                   } else if (existing) {
                     invoke("remove_api_key", { provider: provider.id }).catch(console.error);
+                    try { localStorage.removeItem(`shogun_apikey_${provider.id}`); } catch {}
                   }
                   // Reload settings
                   invoke<Settings>("get_settings").then(setSettings).catch(() => {});
