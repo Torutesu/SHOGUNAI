@@ -60,6 +60,7 @@ export default function FocusMode({
 
       {/* Center card */}
       <div
+        className="animate-scaleIn"
         style={{
           maxWidth: 480,
           width: "100%",
@@ -121,17 +122,13 @@ export default function FocusMode({
         {/* Complete button */}
         <button
           onClick={onComplete}
+          className="btn-gold btn-press"
           style={{
             marginTop: 32,
             width: "100%",
-            background: "var(--gold)",
-            color: "#0A0A0A",
-            border: "none",
             borderRadius: "var(--radius-md)",
             height: 44,
             fontSize: "var(--size-base)",
-            fontWeight: 600,
-            cursor: "pointer",
             fontFamily: "var(--font-sans)",
           }}
         >

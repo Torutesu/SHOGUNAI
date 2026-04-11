@@ -129,6 +129,7 @@ export default function DailyBriefing({ open, onClose }: DailyBriefingProps) {
       >
         {/* Date */}
         <div
+          className="animate-fadeIn"
           style={{
             fontSize: "var(--size-xl)",
             color: "var(--text-gold)",
@@ -152,7 +153,7 @@ export default function DailyBriefing({ open, onClose }: DailyBriefingProps) {
         </div>
 
         {/* Section 1: Today's Meetings */}
-        <div style={{ marginBottom: "var(--space-lg)" }}>
+        <div className="animate-stagger stagger-1" style={{ marginBottom: "var(--space-lg)" }}>
           <div style={sectionLabel}>{t("briefing.meetings")}</div>
           {placeholderMeetings.map((meeting, i) => (
             <div key={i} style={cardStyle}>
@@ -193,7 +194,7 @@ export default function DailyBriefing({ open, onClose }: DailyBriefingProps) {
         </div>
 
         {/* Section 2: Leftover Tasks */}
-        <div style={{ marginBottom: "var(--space-lg)" }}>
+        <div className="animate-stagger stagger-2" style={{ marginBottom: "var(--space-lg)" }}>
           <div style={sectionLabel}>{t("briefing.leftover")}</div>
           {placeholderTasks.map((task, i) => {
             const checked = checkedTasks.has(i);
@@ -242,7 +243,7 @@ export default function DailyBriefing({ open, onClose }: DailyBriefingProps) {
         </div>
 
         {/* Section 3: Priority Replies */}
-        <div style={{ marginBottom: "var(--space-lg)" }}>
+        <div className="animate-stagger stagger-3" style={{ marginBottom: "var(--space-lg)" }}>
           <div style={sectionLabel}>{t("briefing.priority_replies")}</div>
           {placeholderEmails.map((email, i) => (
             <div

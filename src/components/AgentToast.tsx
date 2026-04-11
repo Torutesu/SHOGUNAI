@@ -91,15 +91,11 @@ export default function AgentToast({
       <div style={{ marginTop: 12, display: "flex", gap: 8, alignItems: "center" }}>
         <button
           onClick={onApprove}
+          className="btn-gold btn-press"
           style={{
-            background: "var(--gold)",
-            color: "#0A0A0A",
-            border: "none",
             borderRadius: "var(--radius-md)",
             padding: "6px 16px",
             fontSize: "var(--size-sm)",
-            fontWeight: 600,
-            cursor: "pointer",
             fontFamily: "var(--font-sans)",
           }}
         >
@@ -107,15 +103,12 @@ export default function AgentToast({
         </button>
         <button
           onClick={onEdit}
+          className="btn-ghost btn-press"
           style={{
-            background: "transparent",
-            color: "var(--text-primary)",
-            border: "1px solid var(--border)",
             borderRadius: "var(--radius-md)",
             padding: "6px 16px",
             fontSize: "var(--size-sm)",
             fontWeight: 500,
-            cursor: "pointer",
             fontFamily: "var(--font-sans)",
           }}
         >

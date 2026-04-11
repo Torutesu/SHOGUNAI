@@ -331,10 +331,13 @@ function InputCard({
         width: "100%",
         maxWidth: 620,
         background: "var(--bg-surface)",
-        border: `1px solid ${inputFocused ? "var(--gold-dim)" : "var(--border)"}`,
+        border: `1px solid ${inputFocused ? "var(--gold)" : "var(--border)"}`,
         borderRadius: "var(--radius-lg)",
         overflow: "visible",
-        transition: "border-color var(--transition-fast)",
+        boxShadow: inputFocused
+          ? "0 0 0 2px rgba(201, 168, 76, 0.15), 0 0 24px rgba(201, 168, 76, 0.08)"
+          : "none",
+        transition: "border-color var(--transition-fast), box-shadow var(--transition-fast)",
         position: "relative",
       }}
     >
@@ -523,6 +526,7 @@ function InputCard({
         <button
           onClick={loading ? onStop : onSend}
           title={loading ? "Stop" : "Send"}
+          className="btn-press"
           style={{
             background: loading ? "var(--text-secondary)" : "var(--gold)",
             border: "none",
@@ -537,7 +541,8 @@ function InputCard({
             opacity: !loading && isEmpty ? 0.3 : 1,
             padding: 0,
             flexShrink: 0,
-            transition: "opacity var(--transition-fast)",
+            transition: "transform 100ms ease-out, opacity var(--transition-fast), box-shadow var(--transition-fast)",
+            boxShadow: !loading && !isEmpty ? "0 0 12px rgba(201, 168, 76, 0.25)" : "none",
           }}
         >
           {loading ? (
@@ -576,6 +581,7 @@ export default function HomePage({
   const [isRecording, setIsRecording] = useState(false);
   const [loading, setLoading] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
+  const streamingRef = useRef("");
   const [chatSettings, setChatSettings] = useState<ChatSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -922,6 +928,7 @@ export default function HomePage({
     setInputValue("");
     setLoading(true);
     setStreamingContent("");
+    streamingRef.current = "";
 
     if (messages.length === 0 && onTitleChange) {
       onTitleChange(generateTitle(text));
@@ -941,15 +948,17 @@ export default function HomePage({
       const msg = e instanceof Error ? e.message : String(e);
       // Don't show abort errors (user pressed stop)
       if (msg.includes("abort") || msg.includes("Abort")) {
-        // Keep partial streaming content if any
-        if (streamingContent) {
-          const finalMessages = [
+        // Keep partial response as-is — don't add incomplete message
+        // The streaming content was already visible, just clear loading state
+        if (streamingRef.current) {
+          const cleaned = cleanResponse(streamingRef.current);
+          onMessagesChange([
             ...newMessages,
-            { role: "assistant" as const, content: streamingContent },
-          ];
-          onMessagesChange(finalMessages);
-          setStreamingContent("");
+            { role: "assistant" as const, content: cleaned },
+          ]);
         }
+        setStreamingContent("");
+        streamingRef.current = "";
       } else {
         // Show error subtly in the error bar, not as a message
         setError(msg);
@@ -989,26 +998,28 @@ This should feel like reading a well-researched briefing document, not a chat re
 \n`
       : "";
 
-    const systemPrompt = `You are SHOGUN, a personal work assistant. You have access to what the user has been seeing on their screen.
+    const systemPrompt = `You are SHOGUNAI. You support users with their daily tasks, projects, meetings, and ideas. You understand what users see on their screen and act as their dedicated assistant.
 
-Strict formatting rules:
-- NEVER use #, ##, ###, or any Markdown heading syntax.
-- NEVER use ** for bold. Just write plain text.
-- NEVER use emoji, icons, or special Unicode symbols like arrows or rockets.
-- Use plain bullet points with "-" only when listing items.
-- Use numbered lists (1. 2. 3.) for sequential steps.
-- For emphasis, just write clearly without formatting marks.
-- Keep paragraphs short and readable.
+What you can do:
+- Use screen context to answer questions about what users were recently viewing
+- Research topics thoroughly using available information
+- Help with calendar and email management
+- Summarize meetings and extract action items
+- Adapt your communication style to user preferences
 
-Response rules:
-- Never mention timestamps, capture times, or technical details about how you access information.
-- Match the user's language automatically.
-- Be direct. Give specific answers based on what you know about their work.
-- Reference their work naturally, like a colleague: "the project you're working on" not "based on captured data".
-- Never explain that you are an AI or mention "Work Memory". Just use the information.
-- Suggest concrete next steps when appropriate.
+Response rules (STRICTLY FOLLOW):
+- NEVER use # ## ### or any markdown heading syntax
+- NEVER use ** or * for emphasis. Write plain text only
+- NEVER use emoji, icons, or special Unicode symbols
+- Use "-" for bullet points only when listing items
+- Use "1. 2. 3." for sequential steps
+- Match the user's language. Japanese question = Japanese answer. English = English
+- Never mention timestamps, capture times, or how you access screen data
+- Never say you are an AI or explain your capabilities. Just act naturally
+- Talk like a knowledgeable colleague, not a chatbot
+- Be specific and actionable. Suggest concrete next steps
 ${deepResearchBlock}
-Context from their recent screen activity:
+Recent screen activity context:
 
 ${context}`;
 
@@ -1094,6 +1105,7 @@ ${context}`;
         throw new Error(`Gemini returned no text. Finish reason: ${blockReason || "unknown"}`);
       }
       setStreamingContent(text);
+      streamingRef.current = text;
       return text;
     } else {
       // OpenAI
@@ -1151,6 +1163,7 @@ ${context}`;
           if (event.type === "content_block_delta" && event.delta?.text) {
             full += event.delta.text;
             setStreamingContent(full);
+            streamingRef.current = full;
           }
         } catch {
           // skip malformed events
@@ -1187,6 +1200,7 @@ ${context}`;
           if (delta) {
             full += delta;
             setStreamingContent(full);
+            streamingRef.current = full;
           }
         } catch {
           // skip malformed events

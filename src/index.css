@@ -135,6 +135,124 @@ html, body, #root {
 .animate-fadeIn   { animation: fadeIn var(--transition-normal) both; }
 .animate-scaleIn  { animation: scaleIn var(--transition-fast) both; }
 
+/* ── Enhanced animations ── */
+
+@keyframes goldFlash {
+  0%   { box-shadow: 0 0 0 0 rgba(201, 168, 76, 0.4); }
+  50%  { box-shadow: 0 0 12px 2px rgba(201, 168, 76, 0.2); }
+  100% { box-shadow: 0 0 0 0 rgba(201, 168, 76, 0); }
+}
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes staggerFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pressDown {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+
+.animate-goldFlash   { animation: goldFlash 600ms ease-out; }
+.animate-stagger     { animation: staggerFadeIn var(--transition-normal) both; }
+.animate-press       { animation: pressDown 120ms ease-out; }
+
+/* Stagger delay utilities */
+.stagger-1 { animation-delay: 50ms; }
+.stagger-2 { animation-delay: 100ms; }
+.stagger-3 { animation-delay: 150ms; }
+.stagger-4 { animation-delay: 200ms; }
+.stagger-5 { animation-delay: 250ms; }
+
+/* ── Interactive states ── */
+
+/* Gold focus glow for inputs */
+.input-glow:focus {
+  border-color: var(--gold) !important;
+  box-shadow: 0 0 0 2px rgba(201, 168, 76, 0.15), 0 0 16px rgba(201, 168, 76, 0.08) !important;
+  outline: none;
+}
+
+/* Button press effect */
+.btn-press {
+  transition: transform 100ms ease-out, opacity var(--transition-fast);
+}
+.btn-press:active {
+  transform: scale(0.96);
+}
+.btn-press:hover {
+  opacity: 0.88;
+}
+
+/* Gold primary button */
+.btn-gold {
+  background: var(--gold);
+  color: var(--bg-base);
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 100ms ease-out, box-shadow var(--transition-fast), opacity var(--transition-fast);
+}
+.btn-gold:hover {
+  box-shadow: 0 0 20px rgba(201, 168, 76, 0.2);
+  opacity: 0.92;
+}
+.btn-gold:active {
+  transform: scale(0.97);
+}
+
+/* Ghost button */
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
+}
+.btn-ghost:hover {
+  border-color: var(--gold-dim);
+  color: var(--text-primary);
+  background: var(--bg-surface-alt);
+}
+
+/* Card hover lift */
+.card-hover {
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+.card-hover:hover {
+  border-color: var(--gold-dim);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+  transform: translateY(-1px);
+}
+
+/* Page transition wrapper */
+.page-enter {
+  animation: staggerFadeIn 200ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* Sidebar transition */
+.sidebar-transition {
+  transition: width var(--transition-normal), min-width var(--transition-normal), opacity var(--transition-fast);
+}
+
+/* Loading shimmer */
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface) 25%,
+    var(--bg-surface-alt) 50%,
+    var(--bg-surface) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
 /* ── Tauri drag region ── */
 [data-tauri-drag-region] {
   -webkit-app-region: drag;

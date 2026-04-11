@@ -386,7 +386,17 @@ function App() {
   // Main app
   return (
     <div className="flex h-full" style={{ background: "var(--bg-base)" }}>
-      {sidebarVisible && <Sidebar
+      {/* Sidebar with animated collapse */}
+      <div
+        className="sidebar-transition"
+        style={{
+          width: sidebarVisible ? 240 : 0,
+          minWidth: sidebarVisible ? 240 : 0,
+          opacity: sidebarVisible ? 1 : 0,
+          overflow: "hidden",
+        }}
+      >
+      <Sidebar
         currentPage={page as SidebarPage}
         onNavigate={(p) => {
           setPage(p);
@@ -401,7 +411,8 @@ function App() {
         onNewThread={handleNewThread}
         onOpenSettings={() => setShowSettings(true)}
         onOpenSearch={() => setCommandPaletteOpen(true)}
-      />}
+      />
+      </div>
 
       <main className="flex-1 flex flex-col overflow-hidden">
         {page === "thread" && activeThread && (
@@ -450,10 +461,10 @@ function App() {
           />
         )}
 
-        {page === "agents" && <AgentsPage onBack={() => setPage("thread")} />}
-        {page === "memory" && <MemoryPage />}
-        {page === "meetings" && <MeetingNotesPage />}
-        {page === "routines" && <RoutinesPage />}
+        {page === "agents" && <div key="agents" className="page-enter h-full"><AgentsPage onBack={() => setPage("thread")} /></div>}
+        {page === "memory" && <div key="memory" className="page-enter h-full"><MemoryPage /></div>}
+        {page === "meetings" && <div key="meetings" className="page-enter h-full"><MeetingNotesPage /></div>}
+        {page === "routines" && <div key="routines" className="page-enter h-full"><RoutinesPage /></div>}
 
       </main>
 
