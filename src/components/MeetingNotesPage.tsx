@@ -42,7 +42,9 @@ function MeetingNotesPage() {
   const [selectedNote, setSelectedNote] = useState<MeetingNote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
-  const [_setupStep, setSetupStep] = useState(2);
+  const [setupDismissed, setSetupDismissed] = useState(() => {
+    try { return localStorage.getItem("shogun_setup_dismissed") === "true"; } catch { return false; }
+  });
   const [liveTranscript, setLiveTranscript] = useState("");
   const [micGranted, setMicGranted] = useState(false);
 
@@ -100,7 +102,7 @@ function MeetingNotesPage() {
           setCalendarConnected(true);
           try { localStorage.setItem("shogun_calendar_connected", "true"); } catch {}
           setShowCalendarModal(false);
-          setSetupStep(3);
+          { setSetupDismissed(true); try { localStorage.setItem("shogun_setup_dismissed", "true"); } catch {} };
           return;
         }
       }
@@ -119,7 +121,7 @@ function MeetingNotesPage() {
     setCalendarConnected(true);
     try { localStorage.setItem("shogun_calendar_connected", "true"); } catch {}
     setShowCalendarModal(false);
-    setSetupStep(3);
+    { setSetupDismissed(true); try { localStorage.setItem("shogun_setup_dismissed", "true"); } catch {} };
   };
 
   // Calendar meeting notification — check upcoming events and notify 1 min before
@@ -1056,7 +1058,7 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
         }}
       >
         {/* Setup card (shown when no notes) */}
-        {notes.length === 0 && (
+        {notes.length === 0 && !setupDismissed && (
           <div
             className="animate-fadeIn"
             style={{
@@ -1127,11 +1129,17 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
                   <button
                     onClick={async () => {
                       try {
-                        await navigator.mediaDevices.getUserMedia({ audio: true });
+                        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                        stream.getTracks().forEach((t) => t.stop()); // Release immediately
                         setMicGranted(true);
+                        setError(null);
                         try { localStorage.setItem("shogun_mic_granted", "true"); } catch {}
                       } catch {
-                        setError("Microphone access denied. Check System Preferences > Privacy > Microphone.");
+                        // Open System Preferences automatically
+                        import("@tauri-apps/plugin-shell")
+                          .then(({ open }) => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"))
+                          .catch(() => {});
+                        setError("Please allow SHOGUNAI in System Preferences > Privacy > Microphone, then come back and try again.");
                       }
                     }}
                     style={{
@@ -1173,11 +1181,11 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
                     margin: 0,
                   }}
                 >
-                  {t("meetings.step_calendar")}
+                  Connect Google Calendar
                 </p>
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                   <button
-                    onClick={() => setSetupStep(3)}
+                    onClick={() => { setSetupDismissed(true); try { localStorage.setItem("shogun_setup_dismissed", "true"); } catch {} }}
                     style={{
                       fontSize: "var(--size-sm)",
                       padding: "6px 14px",
