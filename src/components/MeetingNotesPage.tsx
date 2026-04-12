@@ -1,7 +1,16 @@
 import { useState, useRef, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import { useI18n } from "../i18n";
+
+async function openSystemPrefs(page: string) {
+  const url = `x-apple.systempreferences:com.apple.preference.security?${page}`;
+  try {
+    const shell = await import("@tauri-apps/plugin-shell");
+    await shell.open(url);
+  } catch {
+    window.open(url);
+  }
+}
 
 // ── Types & Interfaces ──
 
@@ -58,10 +67,10 @@ type Tab = "note" | "enhanced" | "summary" | "transcript";
 // ── Constants ──
 
 const BUILTIN_RECIPES: Recipe[] = [
-  { id: "recipe_prd", name: "Convert to PRD", nameJa: "PRDに変換", prompt: "Transform these meeting notes into a Product Requirements Document with sections: Problem Statement, Goals, User Stories, Requirements, Success Metrics. Keep it concise and actionable.", icon: "📋", isBuiltin: true, createdAt: "" },
-  { id: "recipe_decisions", name: "Extract Decisions", nameJa: "決定事項を抽出", prompt: "List all decisions made during this meeting. For each decision include: the decision itself, who made it, any conditions or caveats, and next steps. Format as a numbered list.", icon: "✅", isBuiltin: true, createdAt: "" },
-  { id: "recipe_coaching", name: "Coaching Notes", nameJa: "コーチングノート", prompt: "Rewrite from a coaching perspective. Identify: key themes discussed, emotions/energy observed, commitments made, questions to explore next session, and growth areas. Use supportive, non-judgmental language.", icon: "🎯", isBuiltin: true, createdAt: "" },
-  { id: "recipe_email", name: "Follow-up Email", nameJa: "フォローアップメール", prompt: "Draft a follow-up email summarizing the meeting outcomes. Include: brief recap, action items with owners, next meeting date/agenda if mentioned, and a professional closing. Keep tone appropriate for the context.", icon: "✉️", isBuiltin: true, createdAt: "" },
+  { id: "recipe_prd", name: "Write PRD", nameJa: "PRDを作成", prompt: "Transform these meeting notes into a Product Requirements Document with sections: Problem Statement, Goals, User Stories, Requirements, Success Metrics. Keep it concise and actionable.", isBuiltin: true, createdAt: "" },
+  { id: "recipe_decisions", name: "Extract decisions", nameJa: "決定事項を抽出", prompt: "List all decisions made during this meeting. For each decision include: the decision itself, who made it, any conditions or caveats, and next steps. Format as a numbered list.", isBuiltin: true, createdAt: "" },
+  { id: "recipe_coaching", name: "Coaching notes", nameJa: "コーチングノート", prompt: "Rewrite from a coaching perspective. Identify: key themes discussed, emotions/energy observed, commitments made, questions to explore next session, and growth areas. Use supportive, non-judgmental language.", isBuiltin: true, createdAt: "" },
+  { id: "recipe_email", name: "Write follow up email", nameJa: "フォローアップメール", prompt: "Draft a follow-up email summarizing the meeting outcomes. Include: brief recap, action items with owners, next meeting date/agenda if mentioned, and a professional closing. Keep tone appropriate for the context.", isBuiltin: true, createdAt: "" },
 ];
 
 // ── Persistence Helpers ──
@@ -376,7 +385,7 @@ function MeetingNotesPage() {
       }
     } catch {
       setError("Microphone not available. Enable in System Preferences > Privacy & Security > Microphone.");
-      shellOpen("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").catch(() => {});
+      openSystemPrefs("Privacy_Microphone");
     }
 
     if (stream) {
@@ -760,7 +769,7 @@ USER QUESTION: ${userMsg.content}`;
       const url = `https://accounts.google.com/o/oauth2/v2/auth?scope=${encodeURIComponent(scopes)}&response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent("http://localhost:3000/auth/callback")}`;
       import("@tauri-apps/plugin-shell").then(({ open }) => open(url)).catch(() => window.open(url, "_blank"));
     } else {
-      shellOpen("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars").catch(() => {});
+      openSystemPrefs("Privacy_Calendars");
     }
     setCalendarConnected(true);
     try { localStorage.setItem("shogun_calendar_connected", "true"); } catch {}
@@ -964,7 +973,7 @@ USER QUESTION: ${userMsg.content}`;
             onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-surface-alt)"; }}
             onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
           >
-            {recipe.icon && <span>{recipe.icon}</span>}
+            <span style={{ width: 16, height: 16, borderRadius: "var(--radius-sm)", background: "var(--bg-base)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 9, color: "var(--gold)", fontWeight: 700, fontFamily: "var(--font-mono)", flexShrink: 0 }}>/</span>
             <span>{recipe.name}</span>
           </button>
         ))}
@@ -1082,130 +1091,74 @@ USER QUESTION: ${userMsg.content}`;
   // ── Recording View ──
   if (view === "recording") {
     return (
-      <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "var(--bg-base)" }}>
-        {/* Minimal top-left: back button */}
-        <div style={{ padding: "12px 20px", display: "flex", alignItems: "center", gap: 8 }}>
-          <BackButton />
-        </div>
+      <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "var(--bg-base)", position: "relative" }}>
+        {/* Scrollable page */}
+        <div style={{ flex: 1, overflowY: "auto" }}>
+          <div style={{ maxWidth: 600, margin: "0 auto", padding: "16px 32px 120px" }}>
+            {/* Back */}
+            <div style={{ marginBottom: 48 }}><BackButton /></div>
 
-        {/* Main content area — centered, max-width like Granola */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", maxWidth: 720, width: "100%", margin: "0 auto", padding: "0 24px" }}>
-          {/* Title */}
-          <h2 style={{ fontSize: "var(--size-xl)", fontWeight: 600, color: "var(--text-primary)", margin: "0 0 12px", lineHeight: 1.3 }}>
-            {t("meetings.new_meeting")}
-          </h2>
+            {/* Title */}
+            <h1 style={{ fontSize: "var(--size-xl)", fontWeight: 600, color: "var(--text-primary)", margin: "0 0 12px", lineHeight: 1.3 }}>
+              {t("meetings.new_meeting")}
+            </h1>
 
-          {/* Metadata pills */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 24 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", fontSize: "var(--size-xs)", color: "var(--text-secondary)", border: "1px solid var(--border)", borderRadius: "var(--radius-full)" }}>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              Today
-            </span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", fontSize: "var(--size-xs)", color: "var(--text-secondary)", border: "1px solid var(--border)", borderRadius: "var(--radius-full)" }}>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              Me
-            </span>
-            {recording && (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", fontSize: "var(--size-xs)", color: "var(--status-error)", fontFamily: "var(--font-mono)", fontWeight: 500 }}>
-                {formatDuration(recordingTime)}
-              </span>
-            )}
-          </div>
+            {/* Date + timer */}
+            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 40, fontSize: "var(--size-xs)", color: "var(--text-disabled)" }}>
+              <span>{formatDate(new Date().toISOString())}</span>
+              {recording && <><span>&middot;</span><span style={{ color: "var(--status-error)", fontFamily: "var(--font-mono)" }}>{formatDuration(recordingTime)}</span></>}
+            </div>
 
-          {/* Note area — full height, clean */}
-          <div style={{ flex: 1, overflowY: "auto" }}>
+            {/* Notes */}
             <textarea
               value={noteContent}
               onChange={(e) => setNoteContent(e.target.value)}
               placeholder={t("meetings.write_placeholder")}
               autoFocus
-              style={{ width: "100%", height: "100%", minHeight: 200, background: "transparent", border: "none", outline: "none", resize: "none", fontSize: "var(--size-base)", color: "var(--text-primary)", fontFamily: "var(--font-sans)", lineHeight: 1.7 }}
+              style={{ width: "100%", minHeight: 400, background: "transparent", border: "none", outline: "none", resize: "none", fontSize: "var(--size-base)", color: "var(--text-primary)", fontFamily: "var(--font-sans)", lineHeight: 1.8 }}
             />
           </div>
-
-          {/* Generate notes button — above toolbar */}
-          <div style={{ display: "flex", justifyContent: "center", padding: "12px 0" }}>
-            <button
-              onClick={stopRecording}
-              disabled={processing}
-              style={{
-                display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 24px",
-                background: "var(--gold)", color: "var(--bg-base)", border: "none",
-                borderRadius: "var(--radius-full)", fontSize: "var(--size-sm)", fontWeight: 600,
-                cursor: processing ? "not-allowed" : "pointer", opacity: processing ? 0.6 : 1,
-                transition: "var(--transition-fast)", boxShadow: "0 2px 8px rgba(201,168,76,0.3)",
-              }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-              </svg>
-              {processing ? t("meetings.processing") : "Generate notes"}
-            </button>
-          </div>
         </div>
 
-        {/* Bottom toolbar — full width, dark bar */}
-        <div style={{
-          display: "flex", alignItems: "center", justifyContent: "space-between",
-          padding: "10px 20px", margin: "0 20px 16px",
-          background: "var(--bg-surface)", border: "1px solid var(--border)",
-          borderRadius: "var(--radius-lg)",
-        }}>
-          {/* Left: mic + resume/recording status */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <div className={recording ? "animate-pulse" : ""} style={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" /><path d="M19 10v2a7 7 0 01-14 0v-2" />
-              </svg>
-            </div>
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--text-disabled)" strokeWidth="2"><path d="M18 15l-6-6-6 6"/></svg>
-            <span style={{ fontSize: "var(--size-xs)", color: "var(--gold)", fontWeight: 500 }}>
-              {recording ? t("meetings.recording") : "Resume"}
-            </span>
-          </div>
-
-          {/* Center: transcript toggle / chat-like input area */}
+        {/* Generate notes — fixed above bottom bar */}
+        <div style={{ position: "absolute", bottom: 52, left: 0, right: 0, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
           <button
-            onClick={() => setShowInlineTranscript(!showInlineTranscript)}
+            onClick={stopRecording}
+            disabled={processing}
             style={{
-              flex: "0 1 300px", padding: "6px 14px", textAlign: "left",
-              background: showInlineTranscript ? "rgba(201,168,76,0.08)" : "var(--bg-base)",
-              border: showInlineTranscript ? "1px solid var(--gold-dim)" : "1px solid var(--border)",
-              borderRadius: "var(--radius-md)", cursor: "pointer",
-              fontSize: "var(--size-xs)", color: "var(--text-disabled)",
-              transition: "var(--transition-fast)",
+              pointerEvents: "auto",
+              display: "inline-flex", alignItems: "center", gap: 6, padding: "10px 28px",
+              background: "var(--gold)", color: "var(--bg-base)", border: "none",
+              borderRadius: "var(--radius-full)", fontSize: "var(--size-sm)", fontWeight: 600,
+              cursor: processing ? "not-allowed" : "pointer", opacity: processing ? 0.5 : 1,
             }}
           >
-            {showInlineTranscript ? "Hide transcript" : "Show transcript..."}
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
+            {processing ? t("meetings.processing") : "Generate notes"}
           </button>
-
-          {/* Right: action shortcut */}
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "4px 10px", fontSize: "var(--size-xs)", color: "var(--text-secondary)", background: "var(--bg-base)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)" }}>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 12l2 2 4-4" /></svg>
-              {t("meetings.draft_email")}
-            </span>
-          </div>
         </div>
 
-        {/* Inline transcript overlay (slides up from bottom when toggled) */}
-        {showInlineTranscript && liveTranscript && (
-          <div style={{
-            position: "absolute", bottom: 80, left: 20, right: 20,
-            maxHeight: "40%", overflowY: "auto",
-            background: "var(--bg-surface)", border: "1px solid var(--border)",
-            borderRadius: "var(--radius-lg)", padding: "16px 24px",
-            boxShadow: "var(--shadow-lg)",
-          }}>
+        {/* Bottom bar */}
+        <div style={{ display: "flex", alignItems: "center", padding: "8px 16px", margin: "0 24px 12px", background: "var(--bg-surface)", borderRadius: "var(--radius-lg)", gap: 10, flexShrink: 0 }}>
+          <div className={recording ? "animate-pulse" : ""} style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" strokeWidth="2"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" /><path d="M19 10v2a7 7 0 01-14 0v-2" /></svg>
+            <span style={{ fontSize: "var(--size-xs)", color: "var(--gold)", fontWeight: 500 }}>Resume</span>
+          </div>
+          <button onClick={() => setShowInlineTranscript(!showInlineTranscript)} style={{ flex: 1, padding: "5px 12px", textAlign: "left", background: "transparent", border: "none", cursor: "pointer", fontSize: "var(--size-xs)", color: "var(--text-disabled)" }}>
+            {showInlineTranscript ? "Hide transcript" : "Show transcript..."}
+          </button>
+        </div>
+
+        {/* Transcript panel */}
+        {showInlineTranscript && (
+          <div style={{ position: "absolute", bottom: 52, left: 24, right: 24, maxHeight: "35vh", overflowY: "auto", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", padding: "14px 20px", boxShadow: "var(--shadow-md)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-              <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.06em" }}>Live Transcript</span>
+              <span style={{ fontSize: 10, color: "var(--text-disabled)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.08em" }}>Transcript</span>
               <button onClick={() => setShowInlineTranscript(false)} style={{ background: "none", border: "none", color: "var(--text-disabled)", cursor: "pointer", padding: 2 }}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
               </button>
             </div>
-            <div style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", lineHeight: 1.8, whiteSpace: "pre-wrap" }}>
-              {liveTranscript}
-            </div>
+            <div style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", lineHeight: 1.8, whiteSpace: "pre-wrap" }}>{liveTranscript || "Listening..."}</div>
           </div>
         )}
       </div>
@@ -1374,220 +1327,195 @@ USER QUESTION: ${userMsg.content}`;
   }
 
   // ── List View ──
+
+  // Group notes by date
+  const groupedNotes: { label: string; notes: MeetingNote[] }[] = [];
+  const today = new Date().toDateString();
+  const yesterday = new Date(Date.now() - 86400000).toDateString();
+  for (const note of notes) {
+    const d = new Date(note.created_at);
+    const ds = d.toDateString();
+    const label = ds === today ? "Today" : ds === yesterday ? "Yesterday" : d.toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" });
+    const existing = groupedNotes.find(g => g.label === label);
+    if (existing) existing.notes.push(note);
+    else groupedNotes.push({ label, notes: [note] });
+  }
+
+  const formatNoteTime = (iso: string) => {
+    const d = new Date(iso);
+    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: false });
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", background: "var(--bg-base)" }}>
-      {/* Header */}
-      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px", borderBottom: "1px solid var(--border)" }}>
-        <div>
-          <h1 style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)", margin: 0, marginBottom: 4 }}>
-            {t("meetings.title")}
-          </h1>
-          <p style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", margin: 0 }}>
-            {t("meetings.desc")}
-          </p>
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          {notes.length > 0 && (
-            <button
-              onClick={() => setView("chat")}
-              style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--gold)", border: "1px solid var(--gold)", borderRadius: "var(--radius-md)", background: "transparent", cursor: "pointer", padding: "6px 14px", transition: "var(--transition-fast)" }}
-            >
-              {t("meetings.cross_chat")}
-            </button>
-          )}
-          <button
-            onClick={startRecording}
-            style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", background: "transparent", cursor: "pointer", padding: "6px 14px", transition: "var(--transition-fast)" }}
-          >
-            {t("meetings.new_note")}
-          </button>
-        </div>
-      </header>
+      {/* Top-right: Quick note */}
+      <div style={{ position: "absolute", top: 16, right: 24, zIndex: 10 }}>
+        <button
+          onClick={startRecording}
+          style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 16px", fontSize: "var(--size-xs)", fontWeight: 500, color: "var(--text-secondary)", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-full)", cursor: "pointer", transition: "var(--transition-fast)" }}
+          onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--text-disabled)"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; }}
+        >
+          <span style={{ fontSize: "var(--size-sm)", color: "var(--text-disabled)", lineHeight: 1 }}>+</span>
+          Quick note
+        </button>
+      </div>
 
-      {/* Error */}
-      {error && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 24px", background: "rgba(184,68,85,0.08)", color: "var(--status-error)", fontSize: "var(--size-xs)" }}>
-          <span>{error}</span>
-          <button onClick={() => setError(null)} style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", marginLeft: 8, padding: 2, transition: "var(--transition-fast)" }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
-          </button>
-        </div>
-      )}
+      <div style={{ flex: 1, overflowY: "auto" }}>
+        <div style={{ maxWidth: 640, margin: "0 auto", padding: "48px 32px 32px" }}>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "24px" }}>
-        {/* Setup card */}
-        {notes.length === 0 && !setupDone && (
-          <div className="animate-fadeIn" style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", padding: "24px 28px", marginBottom: 24 }}>
-            <h2 style={{ fontSize: "var(--size-sm)", fontWeight: 600, color: "var(--text-primary)", margin: 0, marginBottom: 20 }}>
-              {t("meetings.setup_title")}
-            </h2>
-
-            <div style={{ position: "relative", paddingLeft: 32 }}>
-              <div style={{ position: "absolute", left: 11, top: 22, bottom: 22, width: 1, background: "var(--border)" }} />
-
-              {/* Step 1 - Microphone */}
-              <div style={{ position: "relative", marginBottom: 16 }}>
-                <span style={{ position: "absolute", left: -32, top: 0, width: 22, height: 22, borderRadius: "var(--radius-full)", background: micGranted ? "var(--status-active)" : "var(--bg-surface)", border: micGranted ? "none" : "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "center", color: micGranted ? "white" : "var(--text-disabled)", fontSize: "var(--size-xs)", fontWeight: 600 }}>
-                  {micGranted ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : "1"}
-                </span>
-                <p style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)", margin: 0 }}>
-                  {micGranted ? t("meetings.step_mic") : "Allow microphone access"}
-                </p>
-                <p style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", margin: "2px 0 0" }}>
-                  {micGranted ? t("meetings.step_mic_desc") : "Required for meeting recording"}
-                </p>
-                {!micGranted && (
-                  <button
-                    onClick={async () => {
-                      try {
-                        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                        stream.getTracks().forEach((track) => track.stop());
-                        setMicGranted(true);
-                        setError(null);
-                        try { localStorage.setItem("shogun_mic_granted", "true"); } catch {}
-                      } catch (err) {
-                        console.error("Mic permission error:", err);
-                        setError("Please allow SHOGUNAI in System Preferences > Privacy & Security > Microphone, then click Allow Microphone again.");
-                        shellOpen("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").catch(() => {});
-                      }
-                    }}
-                    style={{ marginTop: 8, fontSize: "var(--size-sm)", padding: "6px 14px", color: "var(--bg-base)", background: "var(--gold)", borderRadius: "var(--radius-md)", border: "none", cursor: "pointer", fontWeight: 500 }}
-                  >Allow Microphone</button>
-                )}
-              </div>
-
-              {/* Step 2 - Calendar */}
-              <div style={{ position: "relative", marginBottom: 16, display: calendarSkipped || calendarConnected ? "none" : "block" }}>
-                <span style={{ position: "absolute", left: -32, top: 0, width: 22, height: 22, borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "var(--bg-surface)", color: "var(--text-disabled)", fontSize: "var(--size-xs)", fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center" }}>2</span>
-                <p style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)", margin: 0 }}>Connect Google Calendar</p>
-                <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                  <button onClick={() => { setCalendarSkipped(true); try { localStorage.setItem("shogun_calendar_skipped", "true"); } catch {} }} style={{ fontSize: "var(--size-sm)", padding: "6px 14px", color: "var(--text-secondary)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", background: "transparent", cursor: "pointer", transition: "var(--transition-fast)" }}>{t("meetings.skip")}</button>
-                  <button onClick={handleCalendarConnect} style={{ fontSize: "var(--size-sm)", padding: "6px 14px", color: "var(--bg-base)", background: "var(--gold)", borderRadius: "var(--radius-md)", border: "none", cursor: "pointer", fontWeight: 500, transition: "var(--transition-fast)" }}>Connect</button>
-                </div>
-              </div>
-
-              {(calendarSkipped || calendarConnected) && (
-                <div style={{ position: "relative", marginBottom: 16 }}>
-                  <span style={{ position: "absolute", left: -32, top: 0, width: 22, height: 22, borderRadius: "var(--radius-full)", background: calendarConnected ? "var(--status-active)" : "var(--bg-surface)", border: calendarConnected ? "none" : "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "center", color: calendarConnected ? "white" : "var(--text-disabled)", fontSize: "var(--size-xs)", fontWeight: 600 }}>
-                    {calendarConnected ? <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg> : "2"}
-                  </span>
-                  <p style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)", margin: 0 }}>Google Calendar {calendarConnected ? "connected" : "skipped"}</p>
-                </div>
-              )}
-
-              {/* Step 3 - Record */}
-              <div style={{ position: "relative" }}>
-                <span style={{ position: "absolute", left: -32, top: 0, width: 22, height: 22, borderRadius: "var(--radius-full)", border: "1px solid var(--border)", background: "var(--bg-surface)", color: "var(--text-disabled)", fontSize: "var(--size-xs)", fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center" }}>3</span>
-                <p style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)", margin: 0 }}>{t("meetings.step_record")}</p>
-                <div style={{ marginTop: 10 }}>
-                  <button onClick={startRecording} style={{ fontSize: "var(--size-sm)", padding: "6px 14px", color: "var(--bg-base)", background: "var(--gold)", borderRadius: "var(--radius-md)", border: "none", cursor: "pointer", fontWeight: 500, transition: "var(--transition-fast)" }}>{t("meetings.try_it")}</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Empty state after setup */}
-        {notes.length === 0 && setupDone && (
-          <div style={{ textAlign: "center", padding: "var(--space-2xl) var(--space-lg)", color: "var(--text-secondary)" }}>
-            <p style={{ fontSize: "var(--size-sm)", marginBottom: 8 }}>{t("meetings.no_notes_yet")}</p>
-            <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", marginBottom: "var(--space-lg)" }}>Click "+ New Note" to start recording, or meetings will be detected automatically.</p>
-            <button onClick={startRecording} style={{ fontSize: "var(--size-sm)", padding: "8px 20px", background: "var(--gold)", color: "var(--bg-base)", border: "none", borderRadius: "var(--radius-md)", cursor: "pointer", fontWeight: 500 }}>Start Recording</button>
-          </div>
-        )}
-
-        {/* Notes list */}
-        {notes.length > 0 && (
-          <div>
-            <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", letterSpacing: "0.08em", fontWeight: 500, marginBottom: 12, textTransform: "uppercase" }}>
-              {t("meetings.recent")}
+          {/* Hero header */}
+          <div style={{ textAlign: "center", marginBottom: 40 }}>
+            <h1 style={{ fontSize: "var(--size-2xl)", fontWeight: 600, color: "var(--text-primary)", margin: "0 0 6px" }}>
+              {t("meetings.title")}
+            </h1>
+            <p style={{ fontSize: "var(--size-sm)", color: "var(--text-disabled)", margin: 0 }}>
+              {t("meetings.desc")}
             </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {notes.map((note) => (
+          </div>
+
+          {/* Ask anything bar */}
+          <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", padding: "16px 20px", marginBottom: 12 }}>
+            <button
+              onClick={() => notes.length > 0 ? setView("chat") : startRecording()}
+              style={{ width: "100%", padding: "8px 0", textAlign: "left", background: "transparent", border: "none", cursor: "pointer", fontSize: "var(--size-sm)", color: "var(--text-disabled)" }}
+            >
+              {t("meetings.chat_placeholder")}
+            </button>
+          </div>
+
+          {/* Recipe shortcuts */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 40 }}>
+            <div style={{ display: "flex", gap: 16 }}>
+              {BUILTIN_RECIPES.slice(0, 3).map(r => (
+                <span key={r.id} style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", display: "flex", alignItems: "center", gap: 4 }}>
+                  <span style={{ width: 16, height: 16, borderRadius: "var(--radius-sm)", background: "var(--bg-surface-alt)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 9, color: "var(--gold)", fontWeight: 700, fontFamily: "var(--font-mono)" }}>/</span>
+                  {r.name}
+                </span>
+              ))}
+            </div>
+            <button onClick={() => setShowRecipeModal(true)} style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></svg>
+              All recipes
+            </button>
+          </div>
+
+          {/* Error */}
+          {error && (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 16px", marginBottom: 16, background: "rgba(184,68,85,0.08)", borderRadius: "var(--radius-md)", color: "var(--status-error)", fontSize: "var(--size-xs)" }}>
+              <span>{error}</span>
+              <button onClick={() => setError(null)} style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", padding: 2 }}>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
+              </button>
+            </div>
+          )}
+
+          {/* Setup (first time) */}
+          {notes.length === 0 && !setupDone && (
+            <div style={{ padding: "32px 0", textAlign: "center" }}>
+              <p style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", marginBottom: 16 }}>{t("meetings.setup_title")}</p>
+              {!micGranted && (
+                <button
+                  onClick={async () => {
+                    try {
+                      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                      stream.getTracks().forEach((track) => track.stop());
+                      setMicGranted(true);
+                      try { localStorage.setItem("shogun_mic_granted", "true"); } catch {}
+                    } catch {
+                      setError("Enable microphone in System Preferences > Privacy & Security > Microphone");
+                      openSystemPrefs("Privacy_Microphone");
+                    }
+                  }}
+                  style={{ fontSize: "var(--size-sm)", padding: "10px 24px", background: "var(--gold)", color: "var(--bg-base)", border: "none", borderRadius: "var(--radius-full)", cursor: "pointer", fontWeight: 600, marginBottom: 12 }}
+                >Allow Microphone</button>
+              )}
+              {micGranted && (
+                <button onClick={startRecording} style={{ fontSize: "var(--size-sm)", padding: "10px 24px", background: "var(--gold)", color: "var(--bg-base)", border: "none", borderRadius: "var(--radius-full)", cursor: "pointer", fontWeight: 600 }}>
+                  {t("meetings.try_it")}
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Empty after setup */}
+          {notes.length === 0 && setupDone && (
+            <div style={{ padding: "48px 0", textAlign: "center" }}>
+              <p style={{ fontSize: "var(--size-sm)", color: "var(--text-disabled)", marginBottom: 16 }}>{t("meetings.no_notes_yet")}</p>
+              <button onClick={startRecording} style={{ fontSize: "var(--size-sm)", padding: "10px 24px", background: "var(--gold)", color: "var(--bg-base)", border: "none", borderRadius: "var(--radius-full)", cursor: "pointer", fontWeight: 600 }}>
+                Start Recording
+              </button>
+            </div>
+          )}
+
+          {/* Notes grouped by date */}
+          {groupedNotes.map((group) => (
+            <div key={group.label} style={{ marginBottom: 8 }}>
+              <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", fontWeight: 500, margin: "0 0 4px", padding: "8px 0 4px" }}>
+                {group.label}
+              </p>
+              {group.notes.map((note) => (
                 <button
                   key={note.id}
                   onClick={() => openDetail(note)}
-                  style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", textAlign: "left", background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", cursor: "pointer", transition: "var(--transition-fast)" }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-surface-alt)"; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = "var(--bg-surface)"; }}
+                  style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "12px 8px", textAlign: "left", background: "transparent", border: "none", borderBottom: "1px solid var(--border-subtle)", cursor: "pointer", transition: "var(--transition-fast)" }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = "var(--bg-surface)"; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
                 >
-                  <div>
-                    <p style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)", margin: 0 }}>{note.title}</p>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
-                      <span style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)" }}>{formatDate(note.created_at)} &middot; {note.duration}</span>
-                      {note.enhancedAt && (
-                        <span style={{ fontSize: "var(--size-xs)", color: "var(--gold)", fontWeight: 500 }}>Enhanced</span>
-                      )}
-                    </div>
-                  </div>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: "var(--text-disabled)", flexShrink: 0 }}>
-                    <path d="M9 18l6-6-6-6" />
+                  {/* Doc icon */}
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-disabled)" strokeWidth="1.5" style={{ flexShrink: 0 }}>
+                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" />
                   </svg>
+                  {/* Title + meta */}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{note.title}</p>
+                    <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", margin: "2px 0 0" }}>Me</p>
+                  </div>
+                  {/* Right: lock + time */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                    {note.enhancedAt && (
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--gold)" strokeWidth="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
+                    )}
+                    <span style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", fontFamily: "var(--font-mono)" }}>
+                      {formatNoteTime(note.created_at)}
+                    </span>
+                  </div>
                 </button>
               ))}
             </div>
-          </div>
-        )}
+          ))}
+        </div>
       </div>
 
-      {/* Calendar modal */}
+      {/* Modals */}
       {showCalendarModal && (
         <>
           <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 9998 }} onClick={() => setShowCalendarModal(false)} />
-          <div style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", zIndex: 9999, width: 500, background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "var(--space-xl)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--space-lg)" }}>
-              <span style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)" }}>Connect Google Calendar</span>
-              <button onClick={() => setShowCalendarModal(false)} style={{ background: "none", border: "none", color: "var(--text-disabled)", fontSize: 20, cursor: "pointer" }}>x</button>
+          <div style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", zIndex: 9999, width: 440, background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "32px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+              <span style={{ fontSize: "var(--size-md)", fontWeight: 600, color: "var(--text-primary)" }}>Connect Google Calendar</span>
+              <button onClick={() => setShowCalendarModal(false)} style={{ background: "none", border: "none", color: "var(--text-disabled)", fontSize: 18, cursor: "pointer" }}>x</button>
             </div>
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 12 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0, marginTop: 2, color: "var(--text-secondary)" }}><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", lineHeight: 1.5 }}>You'll sign in on Google Calendar's page and return here when done.</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 24 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ flexShrink: 0, marginTop: 2, color: "var(--text-secondary)" }}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              <span style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", lineHeight: 1.5 }}>Your data is used only for meeting reminders. We never store your calendar data.</span>
-            </div>
-            <button onClick={handleCalendarOAuth} style={{ width: "100%", padding: "12px", background: "white", color: "#1a1a1a", border: "none", borderRadius: "var(--radius-md)", fontSize: "var(--size-sm)", fontWeight: 600, cursor: "pointer" }}>
+            <p style={{ fontSize: "var(--size-sm)", color: "var(--text-secondary)", lineHeight: 1.5, marginBottom: 20 }}>Sign in on Google Calendar's page. Your data is used only for meeting reminders.</p>
+            <button onClick={handleCalendarOAuth} style={{ width: "100%", padding: "10px", background: "white", color: "#1a1a1a", border: "none", borderRadius: "var(--radius-md)", fontSize: "var(--size-sm)", fontWeight: 600, cursor: "pointer" }}>
               Continue to Google Calendar
             </button>
           </div>
         </>
       )}
 
-      {/* New Recipe modal */}
       {showRecipeModal && (
         <>
           <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 9998 }} onClick={() => setShowRecipeModal(false)} />
-          <div style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", zIndex: 9999, width: 500, background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "var(--space-xl)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--space-lg)" }}>
-              <span style={{ fontSize: "var(--size-lg)", fontWeight: 600, color: "var(--text-primary)" }}>{t("meetings.new_recipe")}</span>
-              <button onClick={() => setShowRecipeModal(false)} style={{ background: "none", border: "none", color: "var(--text-disabled)", fontSize: 20, cursor: "pointer" }}>x</button>
+          <div style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%,-50%)", zIndex: 9999, width: 440, background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "32px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+              <span style={{ fontSize: "var(--size-md)", fontWeight: 600, color: "var(--text-primary)" }}>{t("meetings.new_recipe")}</span>
+              <button onClick={() => setShowRecipeModal(false)} style={{ background: "none", border: "none", color: "var(--text-disabled)", fontSize: 18, cursor: "pointer" }}>x</button>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <div>
-                <label style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>{t("meetings.recipe_name")}</label>
-                <input
-                  value={newRecipeName}
-                  onChange={(e) => setNewRecipeName(e.target.value)}
-                  placeholder="e.g., Sprint Retro Summary"
-                  style={{ width: "100%", padding: "10px 14px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: "var(--size-sm)", outline: "none" }}
-                />
-              </div>
-              <div>
-                <label style={{ fontSize: "var(--size-xs)", color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>{t("meetings.recipe_prompt")}</label>
-                <textarea
-                  value={newRecipePrompt}
-                  onChange={(e) => setNewRecipePrompt(e.target.value)}
-                  placeholder="Describe how the meeting notes should be transformed..."
-                  rows={4}
-                  style={{ width: "100%", padding: "10px 14px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: "var(--size-sm)", outline: "none", resize: "vertical", fontFamily: "var(--font-sans)" }}
-                />
-              </div>
-              <button
-                onClick={saveCustomRecipe}
-                disabled={!newRecipeName.trim() || !newRecipePrompt.trim()}
-                style={{ width: "100%", padding: "10px", background: "var(--gold)", color: "var(--bg-base)", border: "none", borderRadius: "var(--radius-md)", fontSize: "var(--size-sm)", fontWeight: 600, cursor: "pointer", opacity: !newRecipeName.trim() || !newRecipePrompt.trim() ? 0.5 : 1 }}
-              >
+              <input value={newRecipeName} onChange={(e) => setNewRecipeName(e.target.value)} placeholder="Recipe name" style={{ width: "100%", padding: "10px 14px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: "var(--size-sm)", outline: "none" }} />
+              <textarea value={newRecipePrompt} onChange={(e) => setNewRecipePrompt(e.target.value)} placeholder="Describe the transformation..." rows={3} style={{ width: "100%", padding: "10px 14px", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", color: "var(--text-primary)", fontSize: "var(--size-sm)", outline: "none", resize: "vertical", fontFamily: "var(--font-sans)" }} />
+              <button onClick={saveCustomRecipe} disabled={!newRecipeName.trim() || !newRecipePrompt.trim()} style={{ width: "100%", padding: "10px", background: "var(--gold)", color: "var(--bg-base)", border: "none", borderRadius: "var(--radius-md)", fontSize: "var(--size-sm)", fontWeight: 600, cursor: "pointer", opacity: !newRecipeName.trim() || !newRecipePrompt.trim() ? 0.5 : 1 }}>
                 {t("meetings.recipe_save")}
               </button>
             </div>
