@@ -74,16 +74,51 @@ const BUILTIN_RECIPES: Recipe[] = [
 ];
 
 // ── Persistence Helpers ──
+// Notes are now persisted to SQLite via Tauri commands.
+// loadNotes fetches from DB on mount, saveNote writes individual notes.
 
-const loadNotes = (): MeetingNote[] => {
+const loadNotesFromDB = async (): Promise<MeetingNote[]> => {
   try {
-    const raw = localStorage.getItem("shogun_meeting_notes");
-    return raw ? JSON.parse(raw) : [];
-  } catch { return []; }
+    const dbNotes = await invoke<any[]>("get_meeting_notes", { limit: 100 });
+    return dbNotes.map((n) => ({
+      id: n.id,
+      title: n.title,
+      transcript: n.transcript,
+      transcriptSegments: JSON.parse(n.transcript_segments || "[]"),
+      summary: n.summary || "",
+      noteContent: n.note_content || "",
+      noteBlocks: JSON.parse(n.note_blocks || "[]"),
+      duration: `${Math.floor((n.duration_seconds || 0) / 60)}:${String(Math.floor((n.duration_seconds || 0) % 60)).padStart(2, "0")}`,
+      created_at: n.created_at,
+      actionItems: JSON.parse(n.action_items || "[]"),
+      enhancedAt: undefined,
+    }));
+  } catch {
+    // Fallback to localStorage for backward compat
+    try {
+      const raw = localStorage.getItem("shogun_meeting_notes");
+      return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
+  }
 };
 
-const saveNotes = (notes: MeetingNote[]) => {
-  try { localStorage.setItem("shogun_meeting_notes", JSON.stringify(notes)); } catch {}
+const saveNoteToDB = async (note: MeetingNote): Promise<number> => {
+  try {
+    const durationParts = note.duration.split(":");
+    const durationSecs = (parseInt(durationParts[0] || "0") * 60) + parseInt(durationParts[1] || "0");
+    return await invoke<number>("save_meeting_note", {
+      note: {
+        title: note.title,
+        transcript: note.transcript,
+        transcript_segments: JSON.stringify(note.transcriptSegments || []),
+        summary: note.summary,
+        note_content: note.noteContent,
+        note_blocks: JSON.stringify(note.noteBlocks || []),
+        action_items: JSON.stringify(note.actionItems || []),
+        duration_seconds: durationSecs,
+      },
+    });
+  } catch { return note.id; }
 };
 
 const loadRecipes = (): Recipe[] => {
@@ -191,7 +226,7 @@ function MeetingNotesPage() {
   const [noteContent, setNoteContent] = useState("");
   const [recording, setRecording] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
-  const [notes, setNotes] = useState<MeetingNote[]>(loadNotes);
+  const [notes, setNotes] = useState<MeetingNote[]>([]);
   const [selectedNote, setSelectedNote] = useState<MeetingNote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
@@ -253,10 +288,10 @@ function MeetingNotesPage() {
       });
   }, []);
 
-  // Persist notes
+  // Load notes from SQLite on mount
   useEffect(() => {
-    saveNotes(notes);
-  }, [notes]);
+    loadNotesFromDB().then(setNotes);
+  }, []);
 
   // Poll for meeting detection
   useEffect(() => {
@@ -557,6 +592,11 @@ OUTPUT FORMAT:
       actionItems: actionItems.length > 0 ? actionItems : undefined,
       enhancedAt,
     };
+
+    // Save to SQLite
+    saveNoteToDB(newNote).then((dbId) => {
+      newNote.id = dbId;
+    });
 
     setNotes((prev) => [newNote, ...prev]);
     setSelectedNote(newNote);
@@ -1374,14 +1414,47 @@ USER QUESTION: ${userMsg.content}`;
             </p>
           </div>
 
-          {/* Ask anything bar */}
+          {/* Ask anything bar — inline chat */}
           <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", padding: "16px 20px", marginBottom: 12 }}>
-            <button
-              onClick={() => notes.length > 0 ? setView("chat") : startRecording()}
-              style={{ width: "100%", padding: "8px 0", textAlign: "left", background: "transparent", border: "none", cursor: "pointer", fontSize: "var(--size-sm)", color: "var(--text-disabled)" }}
-            >
-              {t("meetings.chat_placeholder")}
-            </button>
+            <form onSubmit={(e) => { e.preventDefault(); sendChatMessage(); }} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder={t("meetings.chat_placeholder")}
+                style={{ flex: 1, padding: "6px 0", background: "transparent", border: "none", outline: "none", fontSize: "var(--size-sm)", color: "var(--text-primary)" }}
+              />
+              {chatInput.trim() && (
+                <button type="submit" disabled={chatProcessing} style={{ background: "none", border: "none", color: "var(--gold)", cursor: "pointer", padding: 4, opacity: chatProcessing ? 0.5 : 1 }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>
+                </button>
+              )}
+            </form>
+            {/* Inline chat response */}
+            {chatMessages.length > 0 && (
+              <div style={{ marginTop: 12, borderTop: "1px solid var(--border)", paddingTop: 12, maxHeight: 300, overflowY: "auto" }}>
+                {chatMessages.map((msg, i) => (
+                  <div key={i} style={{ marginBottom: 10 }}>
+                    {msg.role === "user" ? (
+                      <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", margin: "0 0 4px" }}>{msg.content}</p>
+                    ) : (
+                      <div style={{ fontSize: "var(--size-sm)", color: "var(--text-primary)", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+                        {msg.content}
+                        {msg.citations && msg.citations.length > 0 && (
+                          <div style={{ display: "flex", gap: 4, marginTop: 6, flexWrap: "wrap" }}>
+                            {msg.citations.map((c, ci) => (
+                              <button key={ci} onClick={() => { const n = notes.find(x => x.id === c.noteId); if (n) openDetail(n); }} style={{ fontSize: 10, padding: "2px 6px", background: "var(--bg-base)", border: "1px solid var(--border)", borderRadius: "var(--radius-sm)", color: "var(--gold)", cursor: "pointer" }}>
+                                {c.noteTitle}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {chatProcessing && <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", margin: 0 }}>Thinking...</p>}
+              </div>
+            )}
           </div>
 
           {/* Recipe shortcuts */}

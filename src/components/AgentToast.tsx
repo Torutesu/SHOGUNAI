@@ -6,6 +6,7 @@ interface AgentToastProps {
   title: string;
   preview: string;
   icon?: string;
+  level?: "L1" | "L2" | "L3";
   onApprove: () => void;
   onEdit: () => void;
   onDismiss: () => void;
@@ -16,6 +17,7 @@ export default function AgentToast({
   title,
   preview,
   icon,
+  level = "L2",
   onApprove,
   onEdit,
   onDismiss,

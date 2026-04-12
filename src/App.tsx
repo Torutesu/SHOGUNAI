@@ -36,6 +36,7 @@ interface Thread {
   id: string;
   title: string;
   messages: Message[];
+  starred?: boolean;
 }
 
 function generateId(): string {
@@ -139,6 +140,14 @@ function App() {
     setThreads((prev) =>
       prev.map((t) =>
         t.id === activeThreadId ? { ...t, title } : t,
+      ),
+    );
+  }, [activeThreadId]);
+
+  const handleToggleStar = useCallback(() => {
+    setThreads((prev) =>
+      prev.map((t) =>
+        t.id === activeThreadId ? { ...t, starred: !t.starred } : t,
       ),
     );
   }, [activeThreadId]);
@@ -499,7 +508,7 @@ function App() {
   const sidebarThreads = threads
     .filter((t) => t.messages.length > 0)
     .slice(0, 20)
-    .map((t) => ({ id: t.id, title: t.title }));
+    .map((t) => ({ id: t.id, title: t.title, starred: t.starred }));
 
   // Main app
   return (
@@ -548,6 +557,8 @@ function App() {
             }}
             threads={sidebarThreads}
             onSelectThread={handleSelectThread}
+            starred={activeThread.starred || false}
+            onToggleStar={handleToggleStar}
           />
         )}
 

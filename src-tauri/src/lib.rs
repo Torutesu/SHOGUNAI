@@ -43,7 +43,7 @@ pub fn run() {
 
             let settings_manager = Arc::new(SettingsManager::new(data_dir.clone()));
             let db = Arc::new(
-                Database::new(data_dir).expect("Failed to initialize database"),
+                Database::new(data_dir.clone()).expect("Failed to initialize database"),
             );
             let capture_engine =
                 Arc::new(CaptureEngine::new(db.clone(), settings_manager.clone()));
@@ -85,8 +85,41 @@ pub fn run() {
             let auth_manager = Arc::new(AuthManager::new());
             let audio_engine = Arc::new(AudioEngine::new());
 
+            // Memory 3-layer: hot cache + cold archive
+            let memory_cache = Arc::new(storage::memory_cache::MemoryCache::new());
+            let archive_manager = Arc::new(storage::archive::ArchiveManager::new(data_dir.clone()));
+
+            // Hydrate hot cache from DB on startup
+            memory_cache.hydrate_from_db(&db);
+
             // Start background meeting monitor (auto-detect Zoom/Meet/Teams)
             audio_engine.start_meeting_monitor();
+
+            // Background embedding job (generates embeddings for unembedded captures)
+            {
+                let db = db.clone();
+                let settings = settings_manager.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(30)); // wait for startup
+                    loop {
+                        let s = settings.get();
+                        if let Some(svc) = storage::embedding::EmbeddingService::from_settings(&s) {
+                            if let Ok(unembedded) = db.get_unembedded_captures(10) {
+                                for cap in &unembedded {
+                                    let text = format!("{} {} {}", cap.app_name, cap.window_title, &cap.content[..cap.content.len().min(2000)]);
+                                    if let Ok(emb) = svc.embed(&text) {
+                                        db.store_embedding(cap.id, &emb, svc.model_name()).ok();
+                                    }
+                                }
+                                if !unembedded.is_empty() {
+                                    log::info!("Embedded {} captures", unembedded.len());
+                                }
+                            }
+                        }
+                        std::thread::sleep(std::time::Duration::from_secs(120)); // every 2 min
+                    }
+                });
+            }
 
             // Configure auth from env (will be overridden by frontend)
             if let (Ok(url), Ok(key)) = (
@@ -104,6 +137,8 @@ pub fn run() {
                 sync_engine,
                 auth: auth_manager,
                 audio_engine,
+                memory_cache,
+                archive_manager,
             });
 
             // System tray — Kamon icon with context menu
@@ -204,6 +239,24 @@ pub fn run() {
             commands::start_meeting_recording,
             commands::stop_meeting_recording,
             commands::get_meeting_status,
+            // Meeting notes CRUD
+            commands::save_meeting_note,
+            commands::get_meeting_notes,
+            commands::get_meeting_note_by_id,
+            commands::delete_meeting_note,
+            commands::generate_meeting_summary,
+            // Semantic / hybrid search
+            commands::semantic_search,
+            commands::hybrid_search,
+            commands::get_memory_stats,
+            // Agent actions (L1/L2/L3)
+            commands::enqueue_agent_action,
+            commands::get_pending_actions,
+            commands::approve_action,
+            commands::dismiss_action,
+            commands::get_action_history,
+            commands::agent_summarize,
+            commands::agent_extract_tasks,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

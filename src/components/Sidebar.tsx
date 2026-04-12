@@ -8,6 +8,7 @@ export type Page = "thread" | "search" | "agents" | "memory" | "meetings" | "rou
 export interface ThreadItem {
   id: string;
   title: string;
+  starred?: boolean;
 }
 
 interface SidebarProps {
@@ -99,8 +100,40 @@ function Sidebar({ currentPage, onNavigate, isCapturing, email, onSignOut, threa
 
       <div className="my-3 h-px" style={{ background: "var(--border)" }} />
 
-      {/* Recents — thread titles */}
+      {/* Favorites + Recents */}
       <div className="flex-1 overflow-y-auto px-1">
+        {/* Favorites */}
+        {threads.some((t) => t.starred) && (
+          <>
+            <p style={{ fontSize: "var(--size-xs)", fontWeight: 600, color: "var(--text-disabled)", letterSpacing: "0.06em", padding: "var(--space-md) var(--space-sm) var(--space-xs)" }}>
+              FAVORITES
+            </p>
+            <div className="space-y-px" style={{ marginBottom: "var(--space-sm)" }}>
+              {threads.filter((t) => t.starred).map((thread) => (
+                <button
+                  key={thread.id}
+                  className="w-full text-left truncate flex items-center gap-2"
+                  style={{
+                    fontSize: "var(--size-sm)",
+                    color: activeThreadId === thread.id ? "var(--text-gold)" : "var(--text-primary)",
+                    height: 32,
+                    padding: "0 var(--space-sm)",
+                    borderRadius: "var(--radius-md)",
+                    background: activeThreadId === thread.id ? "var(--bg-surface)" : "transparent",
+                    transition: "background var(--transition-fast)",
+                  }}
+                  onMouseEnter={(e) => { if (activeThreadId !== thread.id) (e.currentTarget as HTMLElement).style.background = "var(--bg-surface-alt)"; }}
+                  onMouseLeave={(e) => { if (activeThreadId !== thread.id) (e.currentTarget as HTMLElement).style.background = "transparent"; }}
+                  onClick={() => onSelectThread?.(thread.id)}
+                >
+                  <span style={{ color: "var(--gold)", fontSize: 10, flexShrink: 0 }}>★</span>
+                  {thread.title}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
         <p style={{ fontSize: "var(--size-xs)", fontWeight: 600, color: "var(--text-disabled)", letterSpacing: "0.06em", padding: "var(--space-md) var(--space-sm) var(--space-xs)" }}>
           RECENTS
         </p>

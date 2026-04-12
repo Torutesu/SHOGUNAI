@@ -1,6 +1,9 @@
+pub mod archive;
+pub mod embedding;
+pub mod memory_cache;
 pub mod models;
 
-use models::{Capture, NewCapture};
+use models::{AgentAction, Capture, MeetingNote, NewAgentAction, NewCapture, NewMeetingNote};
 use rusqlite::{params, Connection};
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -88,7 +91,56 @@ impl Database {
             CREATE INDEX IF NOT EXISTS idx_kn_type ON knowledge_nodes(type);
             CREATE INDEX IF NOT EXISTS idx_kn_name ON knowledge_nodes(name);
             CREATE INDEX IF NOT EXISTS idx_ke_source ON knowledge_edges(source_id);
-            CREATE INDEX IF NOT EXISTS idx_ke_target ON knowledge_edges(target_id);",
+            CREATE INDEX IF NOT EXISTS idx_ke_target ON knowledge_edges(target_id);
+
+            -- Meeting notes
+            CREATE TABLE IF NOT EXISTS meeting_notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                transcript TEXT NOT NULL,
+                transcript_segments TEXT DEFAULT '[]',
+                summary TEXT DEFAULT '',
+                note_content TEXT DEFAULT '',
+                note_blocks TEXT DEFAULT '[]',
+                action_items TEXT DEFAULT '[]',
+                duration_seconds REAL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
+            -- Vector embeddings for semantic search
+            CREATE TABLE IF NOT EXISTS capture_embeddings (
+                capture_id INTEGER PRIMARY KEY REFERENCES captures(id) ON DELETE CASCADE,
+                embedding BLOB NOT NULL,
+                model TEXT NOT NULL DEFAULT 'text-embedding-3-small',
+                created_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
+            -- Agent action queue (L1/L2/L3)
+            CREATE TABLE IF NOT EXISTS agent_actions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                agent_name TEXT NOT NULL,
+                level TEXT NOT NULL CHECK (level IN ('L1','L2','L3')),
+                action_type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                preview TEXT DEFAULT '',
+                payload TEXT DEFAULT '{}',
+                status TEXT NOT NULL DEFAULT 'pending',
+                result TEXT,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                resolved_at TEXT
+            );
+
+            -- Capture tags
+            CREATE TABLE IF NOT EXISTS capture_tags (
+                capture_id INTEGER NOT NULL REFERENCES captures(id) ON DELETE CASCADE,
+                tag TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                PRIMARY KEY (capture_id, tag)
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_meeting_notes_time ON meeting_notes(created_at);
+            CREATE INDEX IF NOT EXISTS idx_agent_actions_status ON agent_actions(status);
+            CREATE INDEX IF NOT EXISTS idx_agent_actions_level ON agent_actions(level);",
         )?;
 
         log::info!("Database initialized at {:?}", db_path);
@@ -349,6 +401,280 @@ impl Database {
         )?;
         Ok(())
     }
+
+    // ── Meeting Notes ──
+
+    pub fn insert_meeting_note(&self, note: &NewMeetingNote) -> Result<i64, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO meeting_notes (title, transcript, transcript_segments, summary, note_content, note_blocks, action_items, duration_seconds)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                note.title,
+                note.transcript,
+                note.transcript_segments.as_deref().unwrap_or("[]"),
+                note.summary.as_deref().unwrap_or(""),
+                note.note_content.as_deref().unwrap_or(""),
+                note.note_blocks.as_deref().unwrap_or("[]"),
+                note.action_items.as_deref().unwrap_or("[]"),
+                note.duration_seconds.unwrap_or(0.0),
+            ],
+        )?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    pub fn get_meeting_notes(&self, limit: i64) -> Result<Vec<MeetingNote>, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT id, title, transcript, transcript_segments, summary, note_content, note_blocks, action_items, duration_seconds, created_at
+             FROM meeting_notes ORDER BY created_at DESC LIMIT ?1",
+        )?;
+        let notes = stmt
+            .query_map(params![limit], |row| {
+                Ok(MeetingNote {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    transcript: row.get(2)?,
+                    transcript_segments: row.get(3)?,
+                    summary: row.get(4)?,
+                    note_content: row.get(5)?,
+                    note_blocks: row.get(6)?,
+                    action_items: row.get(7)?,
+                    duration_seconds: row.get(8)?,
+                    created_at: row.get(9)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(notes)
+    }
+
+    pub fn get_meeting_note_by_id(&self, id: i64) -> Result<Option<MeetingNote>, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT id, title, transcript, transcript_segments, summary, note_content, note_blocks, action_items, duration_seconds, created_at
+             FROM meeting_notes WHERE id = ?1",
+        )?;
+        let mut rows = stmt.query_map(params![id], |row| {
+            Ok(MeetingNote {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                transcript: row.get(2)?,
+                transcript_segments: row.get(3)?,
+                summary: row.get(4)?,
+                note_content: row.get(5)?,
+                note_blocks: row.get(6)?,
+                action_items: row.get(7)?,
+                duration_seconds: row.get(8)?,
+                created_at: row.get(9)?,
+            })
+        })?;
+        match rows.next() {
+            Some(row) => Ok(Some(row?)),
+            None => Ok(None),
+        }
+    }
+
+    pub fn delete_meeting_note(&self, id: i64) -> Result<bool, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let affected = conn.execute("DELETE FROM meeting_notes WHERE id = ?1", params![id])?;
+        Ok(affected > 0)
+    }
+
+    // ── Embeddings ──
+
+    pub fn store_embedding(&self, capture_id: i64, embedding: &[f32], model: &str) -> Result<(), rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let blob: Vec<u8> = embedding.iter().flat_map(|f| f.to_le_bytes()).collect();
+        conn.execute(
+            "INSERT OR REPLACE INTO capture_embeddings (capture_id, embedding, model) VALUES (?1, ?2, ?3)",
+            params![capture_id, blob, model],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_unembedded_captures(&self, limit: i64) -> Result<Vec<Capture>, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT c.id, c.app_name, c.window_title, c.content, c.captured_at
+             FROM captures c
+             WHERE c.id NOT IN (SELECT capture_id FROM capture_embeddings)
+             ORDER BY c.id DESC LIMIT ?1",
+        )?;
+        let captures = stmt
+            .query_map(params![limit], |row| {
+                Ok(Capture {
+                    id: row.get(0)?,
+                    app_name: row.get(1)?,
+                    window_title: row.get(2)?,
+                    content: row.get(3)?,
+                    captured_at: row.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(captures)
+    }
+
+    pub fn vector_search(&self, query_embedding: &[f32], limit: i64) -> Result<Vec<(Capture, f32)>, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT ce.capture_id, ce.embedding, c.id, c.app_name, c.window_title, c.content, c.captured_at
+             FROM capture_embeddings ce
+             JOIN captures c ON c.id = ce.capture_id",
+        )?;
+        let mut results: Vec<(Capture, f32)> = stmt
+            .query_map([], |row| {
+                let blob: Vec<u8> = row.get(1)?;
+                let capture = Capture {
+                    id: row.get(2)?,
+                    app_name: row.get(3)?,
+                    window_title: row.get(4)?,
+                    content: row.get(5)?,
+                    captured_at: row.get(6)?,
+                };
+                Ok((capture, blob))
+            })?
+            .filter_map(|r| r.ok())
+            .map(|(capture, blob)| {
+                let stored: Vec<f32> = blob.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+                let sim = cosine_similarity(query_embedding, &stored);
+                (capture, sim)
+            })
+            .collect();
+        results.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        results.truncate(limit as usize);
+        Ok(results)
+    }
+
+    pub fn get_embedding_count(&self) -> Result<i64, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        conn.query_row("SELECT COUNT(*) FROM capture_embeddings", [], |row| row.get(0))
+    }
+
+    // ── Agent Actions ──
+
+    pub fn insert_agent_action(&self, action: &NewAgentAction) -> Result<i64, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO agent_actions (agent_name, level, action_type, title, preview, payload)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                action.agent_name,
+                action.level,
+                action.action_type,
+                action.title,
+                action.preview.as_deref().unwrap_or(""),
+                action.payload.as_deref().unwrap_or("{}"),
+            ],
+        )?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    pub fn get_pending_actions(&self, level: Option<&str>) -> Result<Vec<AgentAction>, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let (sql, params_vec): (String, Vec<Box<dyn rusqlite::types::ToSql>>) = if let Some(l) = level {
+            (
+                "SELECT id, agent_name, level, action_type, title, preview, payload, status, result, created_at, resolved_at FROM agent_actions WHERE status = 'pending' AND level = ?1 ORDER BY created_at ASC".to_string(),
+                vec![Box::new(l.to_string())],
+            )
+        } else {
+            (
+                "SELECT id, agent_name, level, action_type, title, preview, payload, status, result, created_at, resolved_at FROM agent_actions WHERE status = 'pending' ORDER BY created_at ASC".to_string(),
+                vec![],
+            )
+        };
+        let mut stmt = conn.prepare(&sql)?;
+        let actions = stmt
+            .query_map(rusqlite::params_from_iter(params_vec), |row| {
+                Ok(AgentAction {
+                    id: row.get(0)?,
+                    agent_name: row.get(1)?,
+                    level: row.get(2)?,
+                    action_type: row.get(3)?,
+                    title: row.get(4)?,
+                    preview: row.get(5)?,
+                    payload: row.get(6)?,
+                    status: row.get(7)?,
+                    result: row.get(8)?,
+                    created_at: row.get(9)?,
+                    resolved_at: row.get(10)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(actions)
+    }
+
+    pub fn update_action_status(&self, id: i64, status: &str, result: Option<&str>) -> Result<bool, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let affected = conn.execute(
+            "UPDATE agent_actions SET status = ?1, result = ?2, resolved_at = datetime('now') WHERE id = ?3",
+            params![status, result, id],
+        )?;
+        Ok(affected > 0)
+    }
+
+    pub fn get_action_history(&self, limit: i64) -> Result<Vec<AgentAction>, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare(
+            "SELECT id, agent_name, level, action_type, title, preview, payload, status, result, created_at, resolved_at
+             FROM agent_actions ORDER BY created_at DESC LIMIT ?1",
+        )?;
+        let actions = stmt
+            .query_map(params![limit], |row| {
+                Ok(AgentAction {
+                    id: row.get(0)?,
+                    agent_name: row.get(1)?,
+                    level: row.get(2)?,
+                    action_type: row.get(3)?,
+                    title: row.get(4)?,
+                    preview: row.get(5)?,
+                    payload: row.get(6)?,
+                    status: row.get(7)?,
+                    result: row.get(8)?,
+                    created_at: row.get(9)?,
+                    resolved_at: row.get(10)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(actions)
+    }
+
+    // ── Tags ──
+
+    pub fn add_capture_tag(&self, capture_id: i64, tag: &str) -> Result<(), rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT OR IGNORE INTO capture_tags (capture_id, tag) VALUES (?1, ?2)",
+            params![capture_id, tag],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_capture_tags(&self, capture_id: i64) -> Result<Vec<String>, rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        let mut stmt = conn.prepare("SELECT tag FROM capture_tags WHERE capture_id = ?1")?;
+        let tags = stmt
+            .query_map(params![capture_id], |row| row.get(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(tags)
+    }
+}
+
+// ── Utility: Cosine similarity ──
+
+fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
+    if a.len() != b.len() || a.is_empty() {
+        return 0.0;
+    }
+    let mut dot = 0.0f32;
+    let mut norm_a = 0.0f32;
+    let mut norm_b = 0.0f32;
+    for i in 0..a.len() {
+        dot += a[i] * b[i];
+        norm_a += a[i] * a[i];
+        norm_b += b[i] * b[i];
+    }
+    let denom = norm_a.sqrt() * norm_b.sqrt();
+    if denom == 0.0 { 0.0 } else { dot / denom }
 }
 
 #[cfg(test)]

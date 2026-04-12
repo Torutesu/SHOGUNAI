@@ -14,6 +14,8 @@ interface HomePageProps {
   onOpenSettingsSection?: (section: string) => void;
   threads?: Array<{ id: string; title: string }>;
   onSelectThread?: (id: string) => void;
+  starred?: boolean;
+  onToggleStar?: () => void;
 }
 
 // ── Icon components ──
@@ -620,6 +622,8 @@ export default function HomePage({
   onOpenSettingsSection,
   threads = [],
   onSelectThread,
+  starred = false,
+  onToggleStar,
 }: HomePageProps) {
   const { t, locale } = useI18n();
   const [inputFocused, setInputFocused] = useState(false);
@@ -664,7 +668,7 @@ export default function HomePage({
       return false;
     }
   });
-  const [isStarred, setIsStarred] = useState(false);
+  // starred is from props, not local state
   const [showActionsMenu, setShowActionsMenu] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareMode, setShareMode] = useState<"private" | "public">("private");
@@ -1413,13 +1417,13 @@ export default function HomePage({
           </button>
           {/* Star / Favorite */}
           <button
-            onClick={() => setIsStarred((v) => !v)}
-            style={{ background: "transparent", border: "none", color: isStarred ? "var(--gold)" : "var(--text-secondary)", cursor: "pointer", padding: 6, display: "flex", alignItems: "center", borderRadius: "var(--radius-sm)", transition: "all var(--transition-fast)" }}
+            onClick={() => onToggleStar?.()}
+            style={{ background: "transparent", border: "none", color: starred ? "var(--gold)" : "var(--text-secondary)", cursor: "pointer", padding: 6, display: "flex", alignItems: "center", borderRadius: "var(--radius-sm)", transition: "all var(--transition-fast)" }}
             onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface-alt)")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-            title={isStarred ? "Unstar chat" : "Star chat"}
+            title={starred ? "Unstar chat" : "Star chat"}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill={isStarred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill={starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
             </svg>
           </button>
@@ -1446,7 +1450,7 @@ export default function HomePage({
               width: 240, background: "var(--bg-surface)", border: "1px solid var(--border)",
               borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-lg)", padding: "4px 0",
             }}>
-              <ActionsMenuItem icon="⭐" label={isStarred ? "Unstar chat" : "Star chat"} onClick={() => { setIsStarred((v) => !v); setShowActionsMenu(false); }} />
+              <ActionsMenuItem icon="⭐" label={starred ? "Unstar chat" : "Star chat"} onClick={() => { onToggleStar?.(); setShowActionsMenu(false); }} />
               <ActionsMenuItem icon="↗" label="Share Chat" onClick={() => { setShowShareModal(true); setShowActionsMenu(false); }} />
               <ActionsMenuItem icon="📋" label="Export as Markdown" onClick={() => { exportAsMarkdown(); setShowActionsMenu(false); }} />
               <div style={{ height: 1, background: "var(--border)", margin: "4px 0" }} />
