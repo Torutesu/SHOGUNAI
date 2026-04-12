@@ -45,6 +45,9 @@ function MeetingNotesPage() {
   const [calendarSkipped, setCalendarSkipped] = useState(() => {
     try { return localStorage.getItem("shogun_calendar_skipped") === "true"; } catch { return false; }
   });
+  const [setupDone, setSetupDone] = useState(() => {
+    try { return localStorage.getItem("shogun_meeting_setup_done") === "true"; } catch { return false; }
+  });
   const [liveTranscript, setLiveTranscript] = useState("");
   const [micGranted, setMicGranted] = useState(false);
 
@@ -160,31 +163,40 @@ function MeetingNotesPage() {
     setError(null);
     setLiveTranscript("");
 
-    // Request microphone access (browser remembers permission, but we track it too)
-    let stream: MediaStream;
+    // Mark setup as done (first recording attempted)
+    try { localStorage.setItem("shogun_meeting_setup_done", "true"); } catch {}
+    setSetupDone(true);
+
+    // Request microphone access
+    let stream: MediaStream | null = null;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // Mark mic as granted so we don't show setup prompts again
       if (!micGranted) {
         setMicGranted(true);
         try { localStorage.setItem("shogun_mic_granted", "true"); } catch {}
       }
     } catch {
-      setError("Microphone access denied. Please allow microphone access in System Preferences.");
-      return;
+      // Open system preferences and show error, but still enter recording view
+      setError("Microphone not available. Enable in System Preferences > Privacy > Microphone.");
+      try {
+        const shell = await import("@tauri-apps/plugin-shell");
+        await shell.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone");
+      } catch {
+        try { window.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"); } catch {}
+      }
     }
 
-    // Start MediaRecorder for audio capture
-    try {
-      const recorder = new MediaRecorder(stream);
-      audioChunksRef.current = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunksRef.current.push(e.data);
-      };
-      recorder.start(1000); // Collect data every second
-      mediaRecorderRef.current = recorder;
-    } catch {
-      // MediaRecorder not available — continue without audio recording
+    // Start MediaRecorder if we got mic access
+    if (stream) {
+      try {
+        const recorder = new MediaRecorder(stream);
+        audioChunksRef.current = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data.size > 0) audioChunksRef.current.push(e.data);
+        };
+        recorder.start(1000);
+        mediaRecorderRef.current = recorder;
+      } catch { /* continue without audio */ }
     }
 
     // Start Speech Recognition for live transcription
@@ -1058,7 +1070,7 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
         }}
       >
         {/* Setup card (shown when no notes) */}
-        {notes.length === 0 && (
+        {notes.length === 0 && !setupDone && (
           <div
             className="animate-fadeIn"
             style={{
@@ -1300,6 +1312,18 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Empty state after setup */}
+        {notes.length === 0 && setupDone && (
+          <div style={{ textAlign: "center", padding: "var(--space-2xl) var(--space-lg)", color: "var(--text-secondary)" }}>
+            <p style={{ fontSize: "var(--size-sm)", marginBottom: 8 }}>No meeting notes yet</p>
+            <p style={{ fontSize: "var(--size-xs)", color: "var(--text-disabled)", marginBottom: "var(--space-lg)" }}>Click "+ New Note" to start recording, or meetings will be detected automatically.</p>
+            <button onClick={startRecording} style={{
+              fontSize: "var(--size-sm)", padding: "8px 20px", background: "var(--gold)",
+              color: "var(--bg-base)", border: "none", borderRadius: "var(--radius-md)", cursor: "pointer", fontWeight: 500,
+            }}>Start Recording</button>
           </div>
         )}
 
