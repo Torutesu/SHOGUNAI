@@ -495,6 +495,9 @@ function App() {
     );
   }
 
+  // Force remount of pages when navigating (reset internal state)
+  const [pageKey, setPageKey] = useState(0);
+
   // Build thread list for sidebar (most recent first, max 20)
   const sidebarThreads = threads
     .filter((t) => t.messages.length > 0)
@@ -519,6 +522,7 @@ function App() {
         onNavigate={(p) => {
           setPage(p);
           setSelectedCapture(null);
+          setPageKey((k) => k + 1);
         }}
         isCapturing={isCapturing}
         email={authState.email}
@@ -591,7 +595,7 @@ function App() {
 
         {page === "agents" && <div key="agents" className="page-enter h-full"><AgentsPage onBack={() => setPage("thread")} /></div>}
         {page === "memory" && <div key="memory" className="page-enter h-full"><MemoryPage /></div>}
-        {page === "meetings" && <div key="meetings" className="page-enter h-full"><MeetingNotesPage /></div>}
+        {page === "meetings" && <MeetingNotesPage key={`meetings-${pageKey}`} />}
         {page === "routines" && <div key="routines" className="page-enter h-full"><RoutinesPage /></div>}
 
       </main>

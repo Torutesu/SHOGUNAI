@@ -364,10 +364,25 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
   };
 
   const goToList = () => {
-    setView("list");
-    setSelectedNote(null);
+    // Stop recording if active
+    if (recording) {
+      if (recognitionRef.current) {
+        try { recognitionRef.current.stop(); } catch {}
+        recognitionRef.current = null;
+      }
+      if (mediaRecorderRef.current) {
+        try {
+          mediaRecorderRef.current.stop();
+          mediaRecorderRef.current.stream.getTracks().forEach((t) => t.stop());
+        } catch {}
+        mediaRecorderRef.current = null;
+      }
+    }
     setRecording(false);
     if (timerRef.current) clearInterval(timerRef.current);
+    setView("list");
+    setSelectedNote(null);
+    setError(null);
   };
 
   // ── Shared: Tab row ──
