@@ -48,6 +48,7 @@ function MeetingNotesPage() {
   const [setupDone, setSetupDone] = useState(() => {
     try { return localStorage.getItem("shogun_meeting_setup_done") === "true"; } catch { return false; }
   });
+  const [meetingTitle, setMeetingTitle] = useState("New Meeting");
   const [liveTranscript, setLiveTranscript] = useState("");
   const [micGranted, setMicGranted] = useState(false);
 
@@ -236,6 +237,7 @@ function MeetingNotesPage() {
     setRecording(true);
     setRecordingTime(0);
     setNoteContent("");
+    setMeetingTitle("New Meeting");
     setActiveTab("note");
     setView("recording");
     timerRef.current = setInterval(() => {
@@ -334,7 +336,7 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
 
     const newNote: MeetingNote = {
       id: Date.now(),
-      title: `Meeting -- ${new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`,
+      title: meetingTitle.trim() || `Meeting -- ${new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`,
       transcript,
       summary,
       noteContent,
@@ -581,16 +583,22 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
                 padding: "32px 40px 0",
               }}
             >
-              <h2
+              <input
+                value={meetingTitle}
+                onChange={(e) => setMeetingTitle(e.target.value)}
                 style={{
                   fontSize: "var(--size-lg)",
                   fontWeight: 600,
                   color: "var(--text-primary)",
                   margin: 0,
+                  background: "transparent",
+                  border: "none",
+                  outline: "none",
+                  width: "100%",
+                  fontFamily: "var(--font-sans)",
                 }}
-              >
-                {t("meetings.new_meeting")}
-              </h2>
+                placeholder="Meeting title..."
+              />
               {recording && (
                 <span
                   style={{
@@ -1147,15 +1155,14 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
                         setError(null);
                         try { localStorage.setItem("shogun_mic_granted", "true"); } catch {}
                       } catch {
-                        // Open System Preferences automatically
                         setError("Please allow SHOGUNAI in System Preferences > Privacy > Microphone, then come back and try again.");
-                        try {
-                          const shell = await import("@tauri-apps/plugin-shell");
-                          await shell.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone");
-                        } catch {
-                          // Tauri not available, try window.open
-                          window.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone");
-                        }
+                        // Open System Preferences via multiple methods
+                        invoke("plugin:shell|open", { path: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone" }).catch(() => {
+                          import("@tauri-apps/plugin-shell").then(({ open }) => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")).catch(() => {
+                            // Last resort: use osascript via Tauri
+                            invoke("plugin:shell|execute", { program: "open", args: ["x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"] }).catch(() => {});
+                          });
+                        });
                       }
                     }}
                     style={{
