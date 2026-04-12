@@ -42,8 +42,8 @@ function MeetingNotesPage() {
   const [selectedNote, setSelectedNote] = useState<MeetingNote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
-  const [setupDismissed, setSetupDismissed] = useState(() => {
-    try { return localStorage.getItem("shogun_setup_dismissed") === "true"; } catch { return false; }
+  const [calendarSkipped, setCalendarSkipped] = useState(() => {
+    try { return localStorage.getItem("shogun_calendar_skipped") === "true"; } catch { return false; }
   });
   const [liveTranscript, setLiveTranscript] = useState("");
   const [micGranted, setMicGranted] = useState(false);
@@ -102,7 +102,7 @@ function MeetingNotesPage() {
           setCalendarConnected(true);
           try { localStorage.setItem("shogun_calendar_connected", "true"); } catch {}
           setShowCalendarModal(false);
-          { setSetupDismissed(true); try { localStorage.setItem("shogun_setup_dismissed", "true"); } catch {} };
+          { setCalendarSkipped(true); try { localStorage.setItem("shogun_calendar_skipped", "true"); } catch {} };
           return;
         }
       }
@@ -121,7 +121,7 @@ function MeetingNotesPage() {
     setCalendarConnected(true);
     try { localStorage.setItem("shogun_calendar_connected", "true"); } catch {}
     setShowCalendarModal(false);
-    { setSetupDismissed(true); try { localStorage.setItem("shogun_setup_dismissed", "true"); } catch {} };
+    { setCalendarSkipped(true); try { localStorage.setItem("shogun_calendar_skipped", "true"); } catch {} };
   };
 
   // Calendar meeting notification — check upcoming events and notify 1 min before
@@ -1058,7 +1058,7 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
         }}
       >
         {/* Setup card (shown when no notes) */}
-        {notes.length === 0 && !setupDismissed && (
+        {notes.length === 0 && (
           <div
             className="animate-fadeIn"
             style={{
@@ -1136,10 +1136,14 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
                         try { localStorage.setItem("shogun_mic_granted", "true"); } catch {}
                       } catch {
                         // Open System Preferences automatically
-                        import("@tauri-apps/plugin-shell")
-                          .then(({ open }) => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"))
-                          .catch(() => {});
                         setError("Please allow SHOGUNAI in System Preferences > Privacy > Microphone, then come back and try again.");
+                        try {
+                          const shell = await import("@tauri-apps/plugin-shell");
+                          await shell.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone");
+                        } catch {
+                          // Tauri not available, try window.open
+                          window.open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone");
+                        }
                       }
                     }}
                     style={{
@@ -1151,8 +1155,8 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
                 )}
               </div>
 
-              {/* Step 2 - Calendar */}
-              <div style={{ position: "relative", marginBottom: 16 }}>
+              {/* Step 2 - Calendar (hidden when skipped or connected) */}
+              <div style={{ position: "relative", marginBottom: 16, display: calendarSkipped || calendarConnected ? "none" : "block" }}>
                 <span
                   style={{
                     position: "absolute",
@@ -1185,7 +1189,7 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
                 </p>
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                   <button
-                    onClick={() => { setSetupDismissed(true); try { localStorage.setItem("shogun_setup_dismissed", "true"); } catch {} }}
+                    onClick={() => { setCalendarSkipped(true); try { localStorage.setItem("shogun_calendar_skipped", "true"); } catch {} }}
                     style={{
                       fontSize: "var(--size-sm)",
                       padding: "6px 14px",
@@ -1217,6 +1221,32 @@ Respond in the same language as the transcript. No markdown, no emoji, plain tex
                   </button>
                 </div>
               </div>
+
+              {/* Step 2 summary when skipped or connected */}
+              {(calendarSkipped || calendarConnected) && (
+                <div style={{ position: "relative", marginBottom: 16 }}>
+                  <span style={{
+                    position: "absolute", left: -32, top: 0, width: 22, height: 22, borderRadius: "var(--radius-full)",
+                    background: calendarConnected ? "var(--status-active)" : "var(--bg-surface)",
+                    border: calendarConnected ? "none" : "1px solid var(--border)",
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    color: calendarConnected ? "white" : "var(--text-disabled)", fontSize: "var(--size-xs)", fontWeight: 600,
+                  }}>
+                    {calendarConnected ? (
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                    ) : "2"}
+                  </span>
+                  <p style={{ fontSize: "var(--size-sm)", fontWeight: 500, color: "var(--text-primary)", margin: 0 }}>
+                    Google Calendar {calendarConnected ? "connected" : "skipped"}
+                  </p>
+                  {calendarSkipped && !calendarConnected && (
+                    <button onClick={() => { setCalendarSkipped(false); try { localStorage.removeItem("shogun_calendar_skipped"); } catch {} }}
+                      style={{ fontSize: "var(--size-xs)", color: "var(--text-gold)", background: "none", border: "none", cursor: "pointer", marginTop: 4, padding: 0 }}>
+                      Connect later
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Step 3 - Record */}
               <div style={{ position: "relative" }}>
