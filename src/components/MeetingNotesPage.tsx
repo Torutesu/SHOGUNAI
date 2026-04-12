@@ -33,6 +33,8 @@ const iconBtnStyle: React.CSSProperties = {
 
 function MeetingNotesPage() {
   const { t } = useI18n();
+
+  // ── All useState hooks (must be in fixed order) ──
   const [view, setView] = useState<View>("list");
   const [activeTab, setActiveTab] = useState<Tab>("note");
   const [noteContent, setNoteContent] = useState("");
@@ -51,27 +53,26 @@ function MeetingNotesPage() {
   const [meetingTitle, setMeetingTitle] = useState("New Meeting");
   const [liveTranscript, setLiveTranscript] = useState("");
   const [micGranted, setMicGranted] = useState(false);
-
-  // Actually check mic permission on mount
-  useEffect(() => {
-    navigator.permissions?.query({ name: "microphone" as PermissionName })
-      .then((result) => setMicGranted(result.state === "granted"))
-      .catch(() => {
-        // Fallback: check localStorage
-        try { setMicGranted(localStorage.getItem("shogun_mic_granted") === "true"); } catch {}
-      });
-  }, []);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const recognitionRef = useRef<any>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
-
-  // Poll for meeting detection from Tauri backend
   const [autoDetected, setAutoDetected] = useState(false);
   const [calendarConnected, setCalendarConnected] = useState(() => {
     try { return localStorage.getItem("shogun_calendar_connected") === "true"; } catch { return false; }
   });
   const [showCalendarModal, setShowCalendarModal] = useState(false);
+
+  // ── All useRef hooks ──
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+
+  // ── All useEffect hooks ──
+  useEffect(() => {
+    navigator.permissions?.query({ name: "microphone" as PermissionName })
+      .then((result) => setMicGranted(result.state === "granted"))
+      .catch(() => {
+        try { setMicGranted(localStorage.getItem("shogun_mic_granted") === "true"); } catch {}
+      });
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
