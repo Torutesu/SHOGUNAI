@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import { useI18n } from "../i18n";
 
 // ── Types & Interfaces ──
@@ -375,14 +376,7 @@ function MeetingNotesPage() {
       }
     } catch {
       setError("Microphone not available. Enable in System Preferences > Privacy & Security > Microphone.");
-      const prefUrl = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
-      try { await invoke("plugin:shell|open", { path: prefUrl }); } catch {
-        try { const s = await import("@tauri-apps/plugin-shell"); await s.open(prefUrl); } catch {
-          try { await invoke("plugin:shell|execute", { program: "open", args: [prefUrl] }); } catch {
-            window.open(prefUrl);
-          }
-        }
-      }
+      shellOpen("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").catch(() => {});
     }
 
     if (stream) {
@@ -766,7 +760,7 @@ USER QUESTION: ${userMsg.content}`;
       const url = `https://accounts.google.com/o/oauth2/v2/auth?scope=${encodeURIComponent(scopes)}&response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent("http://localhost:3000/auth/callback")}`;
       import("@tauri-apps/plugin-shell").then(({ open }) => open(url)).catch(() => window.open(url, "_blank"));
     } else {
-      import("@tauri-apps/plugin-shell").then(({ open }) => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")).catch(() => {});
+      shellOpen("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars").catch(() => {});
     }
     setCalendarConnected(true);
     try { localStorage.setItem("shogun_calendar_connected", "true"); } catch {}
@@ -1454,15 +1448,7 @@ USER QUESTION: ${userMsg.content}`;
                       } catch (err) {
                         console.error("Mic permission error:", err);
                         setError("Please allow SHOGUNAI in System Preferences > Privacy & Security > Microphone, then click Allow Microphone again.");
-                        // Open System Preferences - try multiple approaches
-                        const prefUrl = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
-                        try { await invoke("plugin:shell|open", { path: prefUrl }); } catch {
-                          try { const s = await import("@tauri-apps/plugin-shell"); await s.open(prefUrl); } catch {
-                            try { await invoke("plugin:shell|execute", { program: "open", args: [prefUrl] }); } catch {
-                              window.open(prefUrl);
-                            }
-                          }
-                        }
+                        shellOpen("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").catch(() => {});
                       }
                     }}
                     style={{ marginTop: 8, fontSize: "var(--size-sm)", padding: "6px 14px", color: "var(--bg-base)", background: "var(--gold)", borderRadius: "var(--radius-md)", border: "none", cursor: "pointer", fontWeight: 500 }}
