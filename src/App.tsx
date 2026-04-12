@@ -56,6 +56,8 @@ function App() {
   const [searchMode, setSearchMode] = useState<SearchMode>("local");
   const [showSettings, setShowSettings] = useState(false);
   const [settingsInitialSection, setSettingsInitialSection] = useState<string | undefined>();
+  const [sidebarVisible, setSidebarVisible] = useState(true);
+  const [pageKey, setPageKey] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const PAGE_SIZE = 50;
 
@@ -200,8 +202,6 @@ function App() {
   // Page history for back/forward
   const pageHistoryRef = useRef<Page[]>(["thread"]);
   const historyIndexRef = useRef(0);
-  const [sidebarVisible, setSidebarVisible] = useState(true);
-
   // Track page history for ⌘[/⌘] navigation
   useEffect(() => {
     const h = pageHistoryRef.current;
@@ -494,9 +494,6 @@ function App() {
       </>
     );
   }
-
-  // Force remount of pages when navigating (reset internal state)
-  const [pageKey, setPageKey] = useState(0);
 
   // Build thread list for sidebar (most recent first, max 20)
   const sidebarThreads = threads
